@@ -9,6 +9,7 @@ import { hojeEmSaoPaulo } from "@/lib/date";
 import type { Categoria } from "@/lib/types";
 import { useRequestId } from "@/lib/use-request-id";
 import { criarCompra } from "./actions";
+import FornecedorField, { type FornecedorOpcao } from "./fornecedor-field";
 import { formatarMesAno, mesDaCompra } from "./card-utils";
 import styles from "./cartoes.module.css";
 
@@ -17,10 +18,11 @@ function RequestId() {
   return <input type="hidden" name="request_id" value={id} readOnly />;
 }
 
-export default function NovaCompraForm({ cartaoId, diaFechamento, categorias, initiallyOpen = false }: {
+export default function NovaCompraForm({ cartaoId, diaFechamento, categorias, fornecedores = null, initiallyOpen = false }: {
   cartaoId: number;
   diaFechamento: number;
   categorias: Categoria[];
+  fornecedores?: FornecedorOpcao[] | null;
   initiallyOpen?: boolean;
 }) {
   const [aberto, setAberto] = useState(initiallyOpen);
@@ -122,6 +124,7 @@ export default function NovaCompraForm({ cartaoId, diaFechamento, categorias, in
                     { value: "mensal", label: "Compra fixa mensal" },
                   ]} />
                 </label>
+                <FornecedorField fornecedores={fornecedores} className={styles.formFull} />
                 {frequencia === "parcelada" && (
                   <>
                     <label><span className={styles.fieldLabel}>Parcelas</span><input name="installments" type="number" min={2} max={48} defaultValue={2} required className={styles.input} /></label>

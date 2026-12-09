@@ -37,9 +37,16 @@ Cada conta do FinFlow tem o espaço **Pessoal** e pode ter **empresas**. Cada em
 - App: campo no Novo lançamento e no Editar (`components/CampoContato.tsx`), com cadastro rápido só pelo nome. Documento, telefone e e-mail: no site.
 - Teste de banco: `supabase/tests/clientes_e_fornecedores.test.sql`.
 
+## Fornecedor nas compras do cartão (`20261212120000_fornecedor_nas_compras.sql`)
+
+- `fatura_itens.contato_id` (opcional, `ON DELETE SET NULL`). O gatilho `finflow_validar_contato_da_compra` exige contato do dono, fornecedor ou ambos, da mesma empresa do cartão, e recusa os itens sintéticos da fatura (pagamento parcial e saldo anterior). Parcela ou repetição nova de uma série herda o fornecedor dela (inclusive na renovação das compras fixas).
+- A compra continua sendo criada pela RPC financeira; o fornecedor é gravado em seguida por `definir_fornecedor_da_compra(item, contato, serie)`, que só altera esse campo. Com `serie`, vale para a compra e para as cobranças abertas da série.
+- Site: campo opcional em Adicionar compra e em Editar compra (detalhe do cartão); o nome do fornecedor aparece na linha da compra. App: campo opcional em Nova compra.
+- Em Clientes e fornecedores, as compras entram em Pago (fatura quitada) e A pagar (fatura em aberto), e contam para as regras de editar o tipo e excluir.
+- Teste de banco: `supabase/tests/fornecedor_nas_compras.test.sql`.
+
 ## Ainda não feito
 
 - Finn restrito ao espaço aberto (hoje ele vê todos os espaços).
 - Conta conjunta: só no Pessoal (em empresa, Configurações mostra um aviso no lugar).
-- Fornecedor nas compras do cartão (itens de fatura).
 - Limite de empresas por plano (hoje: liberado para todos, até 30).

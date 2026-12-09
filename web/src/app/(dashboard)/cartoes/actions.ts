@@ -2,6 +2,7 @@
 
 
 import { levarParaEspacoAtual } from "@/lib/espaco-servidor";
+import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import {
   executeManualFinancialAction,
@@ -14,6 +15,20 @@ import { moneyIsPositive, parseMoney } from "@/lib/money";
 import { CORES_CARTAO } from "./card-options";
 
 export type ResultadoCartao = ActionResponse;
+
+/** Grava (ou tira) o fornecedor da compra; em série, em todas as cobranças dela. */
+async function definirFornecedor(itemId: number, contatoId: number | null, serie: boolean): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_fornecedor_da_compra", { p_item_id: itemId, p_contato_id: contatoId, p_serie: serie });
+  return !error;
+}
+
+function lerFornecedor(formData: FormData, campo: string): number | null {
+  const id = formInteger(formData, campo);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+const FORNECEDOR_NAO_SALVO = "não foi possível gravar o fornecedor. Edite a compra para tentar de novo.";
 
 function revalidarCartoes(cardId?: number) {
   revalidatePath("/cartoes");
@@ -145,7 +160,16 @@ export async function criarCompra(formData: FormData): Promise<ResultadoCartao> 
   if (frequency === "mensal") payload.recurrence_count = 60;
 
   const resultado = await executeManualFinancialAction("create_card_purchase", payload, formString(formData, "request_id"));
-  if (!resultado.erro) revalidarCartoes(cardId);
+  if (resultado.erro) return resultado;
+  revalidarCartoes(cardId);
+  const fornecedor = lerFornecedor(formData, "contact_id");
+  if (fornecedor !== null) {
+    const envelope = (resultado.data ?? {}) as { result?: { purchase_ids?: unknown[] } };
+    const primeiro = Number(envelope.result?.purchase_ids?.[0]);
+    if (!Number.isInteger(primeiro) || primeiro <= 0 || !(await definirFornecedor(primeiro, fornecedor, true))) {
+      return { erro: `A compra foi criada, mas ${FORNECEDOR_NAO_SALVO}` };
+    }
+  }
   return resultado;
 }
 
@@ -178,6 +202,12 @@ export async function editarCompra(formData: FormData): Promise<ResultadoCartao>
       if (description !== oldDescription) revalidarCartoes(cardId);
       return { erro: description !== oldDescription ? `A descrição foi salva, mas a categoria não: ${updateCategory.erro}` : updateCategory.erro };
     }
+  }
+  const fornecedor = lerFornecedor(formData, "contact_id");
+  const fornecedorMudou = formData.has("contact_id") && fornecedor !== lerFornecedor(formData, "old_contact_id");
+  if (fornecedorMudou && !(await definirFornecedor(purchaseId, fornecedor, scope === "open_series"))) {
+    revalidarCartoes(cardId);
+    return { erro: `A compra foi salva, mas ${FORNECEDOR_NAO_SALVO}` };
   }
   revalidarCartoes(cardId);
   return { erro: null };

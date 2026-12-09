@@ -22,6 +22,7 @@ export async function listarContatosDoEspaco(): Promise<{ empresa: boolean; cont
 function refresh() {
   revalidatePath("/contatos");
   revalidatePath("/transacoes");
+  revalidatePath("/cartoes", "layout");
 }
 
 function lerCampos(formData: FormData) {
@@ -66,7 +67,13 @@ export async function editarContato(_: ContatoActionState, formData: FormData): 
     const outroTipo = lido.campos.tipo === "cliente" ? "despesa" : "receita";
     const { count, error: erroContagem } = await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("contato_id", id).eq("tipo", outroTipo);
     if (erroContagem) return { erro: "Não foi possível conferir os lançamentos agora." };
-    if ((count ?? 0) > 0) return { erro: `Este contato já tem ${outroTipo === "despesa" ? "despesas" : "receitas"}. Escolha "Cliente e fornecedor".` };
+    let compras = 0;
+    if (outroTipo === "despesa") {
+      const { count: contagemCompras, error: erroCompras } = await supabase.from("fatura_itens").select("id", { count: "exact", head: true }).eq("contato_id", id);
+      if (erroCompras) return { erro: "Não foi possível conferir as compras no cartão agora." };
+      compras = contagemCompras ?? 0;
+    }
+    if ((count ?? 0) + compras > 0) return { erro: `Este contato já tem ${outroTipo === "despesa" ? "despesas" : "receitas"}. Escolha "Cliente e fornecedor".` };
   }
   const { error } = await supabase.from("contatos").update(lido.campos).eq("id", id);
   if (error) return { erro: "Não foi possível salvar agora." };
@@ -87,9 +94,12 @@ export async function arquivarContato(id: number, arquivar: boolean): Promise<Co
 export async function excluirContato(id: number): Promise<ContatoActionState> {
   if (!Number.isSafeInteger(id) || id <= 0) return { erro: "Contato inválido." };
   const supabase = await createClient();
-  const { count, error: erroContagem } = await supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("contato_id", id);
-  if (erroContagem) return { erro: "Não foi possível conferir os lançamentos agora." };
-  if ((count ?? 0) > 0) return { erro: "Este contato tem lançamentos. Arquive-o para tirá-lo das listas sem perder o histórico." };
+  const [{ count, error: erroContagem }, { count: compras, error: erroCompras }] = await Promise.all([
+    supabase.from("transacoes").select("id", { count: "exact", head: true }).eq("contato_id", id),
+    supabase.from("fatura_itens").select("id", { count: "exact", head: true }).eq("contato_id", id),
+  ]);
+  if (erroContagem || erroCompras) return { erro: "Não foi possível conferir os lançamentos agora." };
+  if ((count ?? 0) + (compras ?? 0) > 0) return { erro: "Este contato tem lançamentos. Arquive-o para tirá-lo das listas sem perder o histórico." };
   const { error } = await supabase.from("contatos").delete().eq("id", id);
   if (error) return { erro: "Não foi possível excluir agora." };
   refresh();

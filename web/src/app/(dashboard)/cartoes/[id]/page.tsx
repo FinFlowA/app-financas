@@ -5,6 +5,7 @@ import { filtroTransacoesDoUsuario } from "@/lib/supabase/transacoes-visiveis";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import type { Cartao, Categoria, Conta, FaturaItem, Transacao } from "@/lib/types";
 import CartaoDetalheManager, { type PagamentoDaFatura } from "../cartao-detalhe-manager";
+import type { FornecedorOpcao } from "../fornecedor-field";
 import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 type CartaoDetalhePageProps = {
@@ -43,6 +44,7 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
     { data: categoriasData, error: categoriasErro },
     { data: contasData, error: contasErro },
     { data: pagamentosData, error: pagamentosErro },
+    { data: fornecedoresData },
   ] = await Promise.all([
     noEspacoDaConsulta(supabase
       .from("cartoes")
@@ -51,7 +53,7 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
       .maybeSingle(),
     fetchAllRows((from, to) => supabase
       .from("fatura_itens")
-      .select("id, cartao_id, user_id, descricao, valor, data_compra, mes_fatura, parcela_atual, total_parcelas, categoria_id, pago, grupo_parcela_id")
+      .select("id, cartao_id, user_id, descricao, valor, data_compra, mes_fatura, parcela_atual, total_parcelas, categoria_id, pago, grupo_parcela_id, contato_id")
       .eq("cartao_id", cartaoId)
       .order("data_compra", { ascending: false })
       .order("id", { ascending: false })
@@ -75,6 +77,10 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
       .order("data_realizacao", { ascending: false })
       .order("id", { ascending: false })
       .range(from, to))),
+    // Fornecedores só existem dentro de uma empresa.
+    espaco.empresaId === null
+      ? Promise.resolve({ data: null })
+      : supabase.from("contatos").select("id, nome, tipo, arquivado").eq("empresa_id", espaco.empresaId).in("tipo", ["fornecedor", "ambos"]).order("nome"),
   ]);
 
   if (cartaoErro) throw new Error("Não foi possível carregar este cartão agora.");
@@ -113,6 +119,7 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
       cartao={cartao}
       itens={itens}
       categorias={categorias}
+      fornecedores={espaco.empresaId === null ? null : ((fornecedoresData ?? []) as FornecedorOpcao[])}
       contas={contas}
       pagamentos={pagamentos
         .filter((pagamento) => pagamento.mes === mesSelecionado)

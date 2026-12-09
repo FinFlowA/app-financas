@@ -95,6 +95,18 @@ import {
 import { invoicePresentationStatus } from "../../web/src/lib/invoice-status";
 import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seguranca";
 import { campoDoEspaco, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import CampoContato from "../../components/CampoContato";
+
+/** Grava o fornecedor na compra recém-criada (todas as cobranças). Devolve um aviso se não conseguir. */
+async function gravarFornecedorDaCompra(resultado: { state: string; result?: unknown }, fornecedorId: number | null): Promise<string | null> {
+  if (fornecedorId === null) return null;
+  if (resultado.state === "queued") return "Compra salva offline sem o fornecedor: escolha-o pelo site depois.";
+  const ids = (resultado.result as { purchase_ids?: unknown[] } | null | undefined)?.purchase_ids;
+  const primeiro = Number(ids?.[0]);
+  if (!Number.isInteger(primeiro) || primeiro <= 0) return "Compra salva, mas sem o fornecedor: escolha-o pelo site.";
+  const { error } = await supabase.rpc("definir_fornecedor_da_compra", { p_item_id: primeiro, p_contato_id: fornecedorId, p_serie: true });
+  return error ? "Compra salva, mas sem o fornecedor: escolha-o pelo site." : null;
+}
 import { itensDosCartoes } from "../../web/src/lib/espacos";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -246,6 +258,8 @@ export default function CartoesScreen() {
   const [mostrarDataPicker, setMostrarDataPicker] = useState(false);
   const [loadingCompra, setLoadingCompra] = useState(false);
   const [categCompraId, setCategCompraId] = useState<number | null>(null);
+  // Fornecedor opcional da compra (só com uma empresa aberta).
+  const [fornecedorCompra, setFornecedorCompra] = useState<number | null>(null);
 
   // Dados auxiliares
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -554,11 +568,13 @@ export default function CartoesScreen() {
         if (resultado.state === "uncertain") {
           return Alert.alert("Sessão alterada", "Não foi possível confirmar a compra. Entre novamente e confira seus dados antes de reenviar.");
         }
-        setDescCompra(""); setValorCompra(""); setParcelasCompra("2"); setModoValorParcelado("total"); setTipoCompra("unica"); setDataCompra(new Date()); setCategCompraId(null);
+        setDescCompra(""); setValorCompra(""); setParcelasCompra("2"); setModoValorParcelado("total"); setTipoCompra("unica"); setDataCompra(new Date()); setCategCompraId(null); setFornecedorCompra(null);
         setModalNovaCompra(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
-        else {
-          showToast(tipoCompra === "fixa" ? "Compra fixa mensal adicionada ✓" : `Compra adicionada${tipoCompra === "parcelada" ? ` em ${parcelasInformadas}x` : ""} ✓`, "success");
+        const avisoFornecedor = await gravarFornecedorDaCompra(resultado, fornecedorCompra);
+        if (avisoFornecedor) showToast(avisoFornecedor, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        if (resultado.state !== "queued") {
+          if (!avisoFornecedor) showToast(tipoCompra === "fixa" ? "Compra fixa mensal adicionada ✓" : `Compra adicionada${tipoCompra === "parcelada" ? ` em ${parcelasInformadas}x` : ""} ✓`, "success");
           void carregarDados();
         }
         return;
@@ -636,7 +652,7 @@ export default function CartoesScreen() {
     }
 
     setLoadingCompra(false);
-    setDescCompra(""); setValorCompra(""); setParcelasCompra("2"); setModoValorParcelado("total"); setTipoCompra("unica"); setDataCompra(new Date()); setCategCompraId(null);
+    setDescCompra(""); setValorCompra(""); setParcelasCompra("2"); setModoValorParcelado("total"); setTipoCompra("unica"); setDataCompra(new Date()); setCategCompraId(null); setFornecedorCompra(null);
     setModalNovaCompra(false);
     showToast(tipoCompra === "fixa" ? "Compra fixa mensal adicionada ✓" : `Compra adicionada${tipoCompra === "parcelada" ? ` em ${parcelasInformadas}x` : ""} ✓`, "success");
     carregarDados();
@@ -1486,6 +1502,12 @@ export default function CartoesScreen() {
                   ))}
                 </View>
               </ScrollView>
+              <CampoContato
+                tipo="despesa"
+                valor={fornecedorCompra}
+                onMudar={setFornecedorCompra}
+                cores={{ texto: Cores.texto, textoSecundario: Cores.secundario, borda: Cores.borda, fundo: Cores.input, cartao: Cores.card }}
+              />
               <Text style={[estilos.label, { color: Cores.secundario }]}>Data da Compra</Text>
               <TouchableOpacity
                 style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda }]}

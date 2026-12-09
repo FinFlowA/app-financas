@@ -64,6 +64,7 @@ export interface FaturaItem {
   categoria_id: number | null;
   pago: boolean;
   grupo_parcela_id: number | null;
+  contato_id?: number | null;
 }
 
 export interface Transacao {

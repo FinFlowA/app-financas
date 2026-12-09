@@ -172,7 +172,7 @@ const HELP_BY_ROUTE: ReadonlyArray<{ route: string; exact?: boolean; content: He
       description: "Cadastre quem paga e quem recebe da empresa aberta e veja quanto cada um movimentou.",
       items: [
         "Cliente aparece nas receitas, fornecedor nas despesas; marque Ambos para quem faz os dois papéis.",
-        "No lançamento, escolha o cliente ou fornecedor no campo próprio, ao criar ou editar.",
+        "No lançamento e na compra do cartão, escolha o cliente ou fornecedor no campo próprio. É opcional.",
         "Cada cadastro mostra o que já foi recebido ou pago e o que ainda está pendente.",
       ],
       note: "Só existe dentro de uma empresa. Quem tem lançamentos pode ser arquivado, mas não excluído.",
