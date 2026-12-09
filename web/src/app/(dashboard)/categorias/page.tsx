@@ -6,6 +6,7 @@ import { progressoDasCategorias, type ItemCartaoParaAlvo, type TransacaoParaAlvo
 import type { Categoria } from "@/lib/types";
 import CategoryManager, { type CategoryProgress } from "./category-manager";
 import CategoryMonthNav from "./month-nav";
+import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 /** Primeiro e último dia do mês "AAAA-MM". */
 function diasDoMes(mes: string): { inicio: string; fim: string } {
@@ -16,6 +17,7 @@ function diasDoMes(mes: string): { inicio: string; fim: string } {
 
 export default async function CategoriasPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   const mesAtual = mesAtualEmSaoPaulo();
   // ?mes=AAAA-MM mostra metas batidas e limites passados de meses anteriores,
   // ou como estão os meses futuros (só com o agendado).
@@ -29,7 +31,7 @@ export default async function CategoriasPage({ searchParams }: { searchParams: P
   const [result, transactionsResult, invoiceItemsResult] = await Promise.all([
     // `*` mantém a leitura compatível com bancos que ainda não receberam a
     // coluna `version`; o RLS continua limitando as linhas ao usuário conectado.
-    fetchAllRows((from, to) => supabase.from("categorias").select("*").order("nome").range(from, to)),
+    fetchAllRows((from, to) => noEspacoDaConsulta(supabase.from("categorias").select("*"), espaco).order("nome").range(from, to)),
     // Para o progresso das metas e limites: só o mês atual (vencimento ou
     // realização no mês). A data efetiva de cada lançamento é conferida depois.
     filtroVisiveis.then((filtro) => fetchAllRows((from, to) => supabase

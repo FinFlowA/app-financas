@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { listarContatosDoEspaco } from "../contatos/actions";
+import { contatosParaLancamento, rotuloCampoContato, type Contato } from "@/lib/contatos";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -188,6 +190,30 @@ function UncertainToggle({ checked, onChange, className = "" }: { checked: boole
   </label>;
 }
 
+/**
+ * Cliente (receita) ou fornecedor (despesa) do lançamento, só com uma empresa
+ * aberta. Os contatos vêm da empresa aberta no servidor.
+ */
+function ContactField({ kind, defaultValue = null, className = "" }: { kind: string; defaultValue?: number | null; className?: string }) {
+  const [state, setState] = useState<{ empresa: boolean; contatos: Contato[] } | null>(null);
+  const [value, setValue] = useState(defaultValue ? String(defaultValue) : "");
+  useEffect(() => {
+    let ativo = true;
+    listarContatosDoEspaco().then((resultado) => { if (ativo) setState(resultado); }).catch(() => { if (ativo) setState({ empresa: false, contatos: [] }); });
+    return () => { ativo = false; };
+  }, []);
+  if (!state?.empresa || (kind !== "receita" && kind !== "despesa")) return null;
+  const opcoes = contatosParaLancamento(state.contatos, kind, defaultValue);
+  const rotulo = rotuloCampoContato(kind);
+  const selecionado = opcoes.some((contato) => String(contato.id) === value) ? value : "";
+  return <Field label={`${rotulo} (opcional)`} className={className}>
+    {opcoes.length > 0
+      ? <FinFlowSelect searchable value={selecionado} onChange={setValue} placeholder={`Sem ${rotulo.toLowerCase()}`} options={[{ value: "", label: `Sem ${rotulo.toLowerCase()}` }, ...opcoes.map((contato) => ({ value: String(contato.id), label: contato.nome }))]} />
+      : <p className="mt-1.5 rounded-xl border border-dashed border-border px-3.5 py-3 text-xs text-foreground-muted">Nenhum {rotulo.toLowerCase()} cadastrado. <Link href="/contatos" className="font-bold text-primary underline">Cadastrar</Link></p>}
+    <input type="hidden" name="contact_id" value={selecionado || "0"} />
+  </Field>;
+}
+
 export function NewTransactionDialog({ accounts, goals = [], categories, today, initialKind, initialDate, onClose, onChanged }: {
   accounts: Conta[];
   goals?: Caixinha[];
@@ -255,6 +281,7 @@ export function NewTransactionDialog({ accounts, goals = [], categories, today, 
           <Field label="Conta de origem"><FinFlowSelect name="account_id" required searchable value={accountId} onChange={setAccountId} options={activeAccounts.map((account) => ({ value: String(account.id), label: account.nome }))} /></Field>
           {kind === "transferencia" ? <Field label="Destino"><FinFlowSelect required searchable value={destination} onChange={setDestination} placeholder="Selecione uma conta ou objetivo" options={[...activeAccounts.filter((account) => String(account.id) !== accountId).map((account) => ({ value: `account:${account.id}`, label: account.nome, group: "Contas" })), ...goals.filter((goal) => !goal.arquivado).map((goal) => ({ value: `goal:${goal.id}`, label: goal.nome, group: "Objetivos" }))]} /><input type="hidden" name="destination_account_id" value={destination.startsWith("account:") ? destination.slice(8) : "0"} /><input type="hidden" name="destination_goal_id" value={destination.startsWith("goal:") ? destination.slice(5) : "0"} /></Field> : <Field label="Categoria"><FinFlowSelect key={kind} name="category_id" required searchable value={categoryId} onChange={setCategoryId} options={compatibleCategories.map((category) => ({ value: String(category.id), label: category.nome }))} /></Field>}
           {kind === "transferencia" && <input type="hidden" name="category_id" value="0" />}
+          <ContactField key={kind} kind={kind} className="sm:col-span-2" />
         </div>
         {/* Direita: como se repete e a situação. */}
         <div className="grid content-start gap-3.5">
@@ -345,6 +372,7 @@ function EditTransactionDialog({ transaction, summary, accounts, categories, use
       <Field label="Conta"><FinFlowSelect name="account_id" required searchable defaultValue={String(transaction.conta_id)} options={editableAccounts.map((account) => ({ value: String(account.id), label: `${account.nome}${account.arquivado ? " (arquivada)" : ""}` }))} /></Field>
       {transfer ? <div className="rounded-ff-sm bg-blue/10 p-3 text-xs text-blue"><strong>Destino preservado:</strong> {destination?.nome ?? "conta vinculada"}. Para trocar origem e destino, exclua os itens pendentes e crie outra transferência.</div> : <Field label="Categoria"><FinFlowSelect name="category_id" required searchable defaultValue={String(transaction.categoria_id ?? "")} options={compatibleCategories.map((category) => ({ value: String(category.id), label: `${category.nome}${!isActiveCategory(category) ? " (arquivada)" : ""}` }))} /></Field>}
       {transfer && <input type="hidden" name="category_id" value="0" />}
+      {!transfer && !isPagamentoFatura(transaction.descricao) && <ContactField kind={transaction.tipo} defaultValue={transaction.contato_id ?? null} className="sm:col-span-2" />}
       {canEditSeries && <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-bold">Aplicar a</legend><div className="grid gap-2 sm:grid-cols-2">{[["one", "Somente este item"], ["open_series", "Todos os itens pendentes da série"]].map(([value, label]) => <button key={value} type="button" onClick={() => setScope(value as typeof scope)} className={`rounded-ff-sm border px-3 py-2.5 text-sm font-bold ${scope === value ? "border-primary bg-primary-soft text-primary-dark" : "border-border text-foreground-muted"}`}>{label}</button>)}</div></fieldset>}
       {canBeUncertain && <UncertainToggle checked={uncertain} onChange={setUncertain} className="sm:col-span-2" />}
       {summary.paymentCount > 0 && <p className="sm:col-span-2 rounded-ff-sm bg-orange/10 p-3 text-xs font-semibold text-orange">Como existem pagamentos registrados, somente o saldo deste item pode ser editado. As baixas anteriores permanecem no detalhe.</p>}
@@ -497,8 +525,9 @@ function FilterOption({ checked, label, color, onChange }: { checked: boolean; l
   return <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 transition hover:bg-surface-muted"><input type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 shrink-0 accent-primary" /><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color ?? "var(--color-primary)" }} /><span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight">{label}</span></label>;
 }
 
-function TransactionCard({ transaction, summary, accounts, categories, today, reconciled, onOpen }: {
+function TransactionCard({ transaction, summary, accounts, categories, today, reconciled, contactName, onOpen }: {
   transaction: TransactionRow;
+  contactName?: string;
   summary: PaymentSummary;
   accounts: Conta[];
   categories: Categoria[];
@@ -520,7 +549,7 @@ function TransactionCard({ transaction, summary, accounts, categories, today, re
 
   return <article className="ff-card group overflow-hidden border-white/5 shadow-[0_12px_34px_rgba(0,0,0,0.07)] transition duration-300 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-[0_18px_44px_rgba(0,0,0,0.13)]"><button type="button" onClick={onOpen} className="ff-focus grid w-full gap-3 p-4 text-left sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:items-center">
     <div className="hidden h-14 w-14 place-content-center rounded-2xl border border-border/60 bg-surface-muted/75 text-center transition group-hover:border-primary/25 sm:grid"><span className="text-lg font-black text-foreground">{effectiveDate.slice(8, 10)}</span><span className="text-[10px] font-bold uppercase text-foreground-muted">{new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(new Date(`${effectiveDate}T12:00:00Z`)).replace(".", "")}</span></div>
-    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${kind === "receita" ? "bg-primary-soft text-primary-dark" : kind === "despesa" ? "bg-red/10 text-red" : "bg-blue/10 text-blue"}`}>{kind === "transferencia" ? "Transferência" : kind}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${statusClass}`}>{status}</span>{recurrence && <span className="rounded-full bg-purple/10 px-2.5 py-1 text-[10px] font-bold text-purple">{recurrence}</span>}{transaction.incerta && !summary.isFullyPaid && <span className="rounded-full border border-purple/40 px-2.5 py-1 text-[10px] font-extrabold uppercase text-purple">Incerto</span>}</div><h2 className="mt-2 truncate font-extrabold text-foreground">{descricaoVisivel(transaction.descricao)}</h2><div className="mt-1 flex flex-wrap gap-x-2 text-xs font-semibold text-foreground-muted"><span className="sm:hidden">{formatarData(effectiveDate)}</span>{account && <span style={{ color: account.cor }}>{account.nome}</span>}{destination && <span>→ {destination.nome}</span>}{category && <span style={{ color: category.cor }}>{category.nome}</span>}</div>{partial && <p data-private-value="true" className="mt-2 text-xs font-semibold text-orange">Realizado {formatarReais(summary.paidTotal)} · falta {formatarReais(summary.remainingValue)}</p>}</div>
+    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${kind === "receita" ? "bg-primary-soft text-primary-dark" : kind === "despesa" ? "bg-red/10 text-red" : "bg-blue/10 text-blue"}`}>{kind === "transferencia" ? "Transferência" : kind}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${statusClass}`}>{status}</span>{recurrence && <span className="rounded-full bg-purple/10 px-2.5 py-1 text-[10px] font-bold text-purple">{recurrence}</span>}{transaction.incerta && !summary.isFullyPaid && <span className="rounded-full border border-purple/40 px-2.5 py-1 text-[10px] font-extrabold uppercase text-purple">Incerto</span>}</div><h2 className="mt-2 truncate font-extrabold text-foreground">{descricaoVisivel(transaction.descricao)}</h2><div className="mt-1 flex flex-wrap gap-x-2 text-xs font-semibold text-foreground-muted"><span className="sm:hidden">{formatarData(effectiveDate)}</span>{account && <span style={{ color: account.cor }}>{account.nome}</span>}{destination && <span>→ {destination.nome}</span>}{category && <span style={{ color: category.cor }}>{category.nome}</span>}{contactName && <span>· {kind === "receita" ? "Cliente" : "Fornecedor"}: {contactName}</span>}</div>{partial && <p data-private-value="true" className="mt-2 text-xs font-semibold text-orange">Realizado {formatarReais(summary.paidTotal)} · falta {formatarReais(summary.remainingValue)}</p>}</div>
     <div className="flex items-center justify-between gap-3 sm:block sm:text-right"><span className="text-xs font-semibold text-primary sm:hidden">Ver detalhes</span><div><p data-private-value="true" className={`text-lg font-black ${valueClass}`}>{kind === "receita" ? "+ " : kind === "despesa" ? "- " : "↔ "}{formatarReais(displayValue)}</p>{reconciled && <span className="mt-1 inline-block rounded-full bg-blue/10 px-2.5 py-1 text-[10px] font-extrabold uppercase text-blue">Conciliado</span>}<p className="mt-1 hidden text-xs font-semibold text-primary sm:block">Ver detalhes ›</p></div></div>
   </button></article>;
 }
@@ -551,6 +580,13 @@ function InvoiceCard({ invoice, today }: { invoice: InvoiceHistoryGroup; today: 
 }
 
 export default function TransactionManager({ userId, initialMonth, initialRange = null, initialQuick, initialOpenNew, initialKind, initialFocusId, returnHomeAfterCreate, today, accounts, goals, categories, cards, invoiceItems, transactions, financialEvents, paymentSummaryRows, reconciledTransactionIds, detailOnly = false, onDetailClosed }: Props) {
+  // Nomes de clientes e fornecedores da empresa aberta, para o cartão do Histórico.
+  const [contactNames, setContactNames] = useState<Map<number, string>>(() => new Map());
+  useEffect(() => {
+    let ativo = true;
+    listarContatosDoEspaco().then(({ contatos }) => { if (ativo) setContactNames(new Map(contatos.map((contato) => [contato.id, contato.nome]))); }).catch(() => {});
+    return () => { ativo = false; };
+  }, []);
   const router = useRouter();
   const reconciledIds = useMemo(() => new Set(reconciledTransactionIds), [reconciledTransactionIds]);
   const [month, setMonth] = useState(initialMonth);
@@ -904,7 +940,7 @@ export default function TransactionManager({ userId, initialMonth, initialRange 
     <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold text-foreground">Linha do tempo</h2><span className="text-xs font-semibold text-foreground-muted">Mais recentes primeiro</span></div>
     <div className="grid gap-3">{filtered.slice(0, limit).map((item) => item.kind === "invoice"
       ? <InvoiceCard key={item.key} invoice={item.invoice} today={today} />
-      : <div key={item.key} onPointerEnter={() => { void prefetchDetails(item.transaction); }} onFocus={() => { void prefetchDetails(item.transaction); }} className={focusedTransactionId === item.transaction.id ? "rounded-[22px] ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}><TransactionCard transaction={item.transaction} summary={summaryFor(item.transaction)} accounts={accounts} categories={categories} today={today} reconciled={reconciledIds.has(item.transaction.id)} onOpen={() => { void openDetails(item.transaction); }} /></div>)}</div>
+      : <div key={item.key} onPointerEnter={() => { void prefetchDetails(item.transaction); }} onFocus={() => { void prefetchDetails(item.transaction); }} className={focusedTransactionId === item.transaction.id ? "rounded-[22px] ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}><TransactionCard transaction={item.transaction} summary={summaryFor(item.transaction)} accounts={accounts} categories={categories} today={today} reconciled={reconciledIds.has(item.transaction.id)} contactName={item.transaction.contato_id ? contactNames.get(item.transaction.contato_id) : undefined} onOpen={() => { void openDetails(item.transaction); }} /></div>)}</div>
     {filtered.length === 0 && <section className="ff-card grid min-h-48 place-content-center p-6 text-center"><p className="text-3xl">⌕</p><h2 className="mt-2 font-extrabold">Nenhum lançamento encontrado</h2><p className="mt-1 text-sm text-foreground-muted">Ajuste o período, a busca ou os filtros.</p></section>}
     {limit < filtered.length && <button type="button" onClick={() => setLimit((value) => value + PAGE_SIZE)} className="mx-auto mt-5 block rounded-full border border-primary px-5 py-2.5 text-sm font-extrabold text-primary">Mostrar mais {Math.min(PAGE_SIZE, filtered.length - limit)}</button>}
     </div>

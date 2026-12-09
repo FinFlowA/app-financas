@@ -24,6 +24,7 @@ type TransactionSnapshot = {
   id: number;
   user_id: string;
   conta_id: number;
+  contato_id?: number | null;
   categoria_id: number | null;
   tipo: "receita" | "despesa";
   valor: number;
@@ -63,6 +64,22 @@ async function setUncertain(transactionId: number, uncertain: boolean): Promise<
   const { error } = await supabase.from("transacoes").update({ incerta: uncertain }).eq("id", transactionId);
   return !error;
 }
+
+function createdTransactionIds(data: unknown): number[] {
+  const envelope = (data ?? {}) as { result?: { transaction_ids?: unknown[]; transaction_id?: unknown } };
+  const ids = envelope.result?.transaction_ids ?? [envelope.result?.transaction_id];
+  return ids.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+}
+
+/** Cliente ou fornecedor do lançamento (o banco confere tipo e empresa). */
+async function setContact(ids: number[], contactId: number | null): Promise<boolean> {
+  if (!ids.length) return true;
+  const supabase = await createClient();
+  const { error } = await supabase.from("transacoes").update({ contato_id: contactId }).in("id", ids);
+  return !error;
+}
+
+const CONTACT_NOT_SAVED = "não foi possível gravar o cliente ou fornecedor. Edite o lançamento para tentar de novo.";
 
 function createdTransactionId(data: unknown): number | null {
   const envelope = (data ?? {}) as { result?: { transaction_ids?: unknown[]; transaction_id?: unknown } };
@@ -147,7 +164,7 @@ async function transactionSnapshot(transactionId: number): Promise<{
     supabase.auth.getUser(),
     supabase
       .from("transacoes")
-      .select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, version, transacao_pai_id, incerta")
+      .select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, version, transacao_pai_id, incerta, contato_id")
       .eq("id", transactionId)
       .maybeSingle(),
   ]);
@@ -267,6 +284,11 @@ export async function createTransaction(formData: FormData): Promise<Transaction
     payload.category_id = categoryId;
     const result = await executeManualFinancialAction("create_transaction", payload, actionId);
     if (result.erro) return { erro: result.erro };
+    const contactId = formInteger(formData, "contact_id");
+    if (validId(contactId) && !(await setContact(createdTransactionIds(result.data), contactId))) {
+      refreshTransactions();
+      return { erro: null, sucesso: `Lançamento criado, mas ${CONTACT_NOT_SAVED}` };
+    }
     // Incerto: só em receita ou despesa única pendente.
     if (formString(formData, "uncertain") === "1" && frequency === "unica" && status === "pendente") {
       const createdId = createdTransactionId(result.data);
@@ -324,8 +346,29 @@ export async function updateTransaction(formData: FormData): Promise<Transaction
   // "uncertain" só vem quando a tela oferece a opção (receita ou despesa única pendente).
   const uncertainField = formString(formData, "uncertain");
   const uncertainChanged = uncertainField !== "" && (uncertainField === "1") !== (current.incerta === true);
+  // "contact_id" só vem quando a tela oferece cliente ou fornecedor (empresa aberta).
+  const contactField = formData.get("contact_id");
+  const contactValue = contactField === null ? null : formInteger(formData, "contact_id");
+  const newContact = contactValue !== null && validId(contactValue) ? contactValue : null;
+  const contactChanged = contactField !== null && newContact !== (current.contato_id ?? null);
+  const applyContact = async () => {
+    if (!contactChanged) return true;
+    const ids = [transactionId];
+    if (scope === "open_series") {
+      const supabase = await createClient();
+      const { data } = await supabase.from("transacoes").select("id").eq("transacao_pai_id", transactionId).eq("status", "pendente");
+      ids.push(...((data ?? []) as { id: number }[]).map((row) => row.id));
+    }
+    return setContact(ids, newContact);
+  };
+  if (Object.keys(changes).length === 0 && contactChanged && !uncertainChanged) {
+    if (!(await applyContact())) return { erro: "Não foi possível mudar o cliente ou fornecedor. Tente novamente." };
+    refreshTransactions();
+    return { erro: null, sucesso: "Lançamento atualizado." };
+  }
   if (Object.keys(changes).length === 0) {
     if (!uncertainChanged) return { erro: null, sucesso: "Nenhuma alteração necessária." };
+    if (!(await applyContact())) return { erro: "Não foi possível mudar o cliente ou fornecedor. Tente novamente." };
     if (!(await setUncertain(transactionId, uncertainField === "1"))) return { erro: "Não foi possível mudar a marcação de incerto. Tente novamente." };
     refreshTransactions();
     return { erro: null, sucesso: uncertainField === "1" ? "Lançamento marcado como incerto." : "Lançamento marcado como certo." };
@@ -360,6 +403,10 @@ export async function updateTransaction(formData: FormData): Promise<Transaction
     }
   }
 
+  if (!(await applyContact())) {
+    refreshTransactions();
+    return { erro: null, sucesso: `Lançamento atualizado, mas ${CONTACT_NOT_SAVED}` };
+  }
   if (uncertainChanged && !(await setUncertain(transactionId, uncertainField === "1"))) {
     refreshTransactions();
     return { erro: null, sucesso: `Lançamento atualizado, mas ${UNCERTAIN_NOT_SAVED}` };

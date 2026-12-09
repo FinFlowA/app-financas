@@ -40,7 +40,7 @@ describe("filtro das transações visíveis", () => {
     }
     expect(ler("web/src/components/notifications/financial-notification-scheduler.tsx")).toMatch(/\.or\(filtroTransacoesVisiveis\(userId,/);
     for (const arquivo of ["app/(tabs)/index.tsx", "app/(tabs)/transacoes.tsx", "app/(tabs)/relatorios.tsx"]) {
-      expect(ler(arquivo), arquivo).toMatch(/\.or\(filtroTransacoesVisiveis\(session\.user\.id,/);
+      expect(ler(arquivo), arquivo).toMatch(/\.or\(filtroTransacoesDoEspacoApp\(session\.user\.id,/);
     }
   });
 });

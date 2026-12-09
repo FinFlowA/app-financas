@@ -7,6 +7,8 @@ import { shouldReturnHomeAfterCreation } from "@/lib/transaction-entry";
 import type { Caixinha, Cartao, Categoria, Conta, FaturaItem } from "@/lib/types";
 import TransactionManager from "./transaction-manager";
 import type { QuickFilter, TransactionKind, TransactionRow } from "./transaction-model";
+import { cartoesDoEspaco, espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
+import { itensDosCartoes } from "@/lib/espacos";
 
 type SearchParameters = Record<string, string | string[] | undefined>;
 
@@ -51,6 +53,7 @@ export default async function TransactionsPage({
   const initialFocusId = positiveId(first(parameters.focus));
   const returnHomeAfterCreate = shouldReturnHomeAfterCreation(first(parameters.source));
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -60,22 +63,22 @@ export default async function TransactionsPage({
 
   const [{ data: authData, error: authError }, accountsResult, goalsResult, categoriesResult, cardsResult] = await Promise.all([
     supabase.auth.getUser(),
-    supabase
+    noEspacoDaConsulta(supabase
       .from("contas")
-      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version")
+      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco)
       .order("arquivado")
       .order("nome"),
-    supabase.from("caixinhas")
-      .select("id,user_id,nome,meta_valor,saldo_atual,cor,icone,compartilhado,data_prazo,arquivado,version")
+    noEspacoDaConsulta(supabase.from("caixinhas")
+      .select("id,user_id,nome,meta_valor,saldo_atual,cor,icone,compartilhado,data_prazo,arquivado,version"), espaco)
       .order("arquivado").order("nome"),
-    fetchAllRows((from, to) => supabase
+    fetchAllRows((from, to) => noEspacoDaConsulta(supabase
       .from("categorias")
-      .select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version")
+      .select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version"), espaco)
       .order("nome")
       .range(from, to)),
-    supabase
+    noEspacoDaConsulta(supabase
       .from("cartoes")
-      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version")
+      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version"), espaco)
       .order("nome"),
   ]);
   if (authError || !authData.user) throw new Error("Sessão inválida.");
@@ -90,7 +93,7 @@ export default async function TransactionsPage({
     for (let start = 0; ; start += pageSize) {
       const result = await supabase
         .from("transacoes")
-        .select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, version, transacao_pai_id, incerta")
+        .select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, version, transacao_pai_id, incerta, contato_id")
         .or(filtro)
         .order("id", { ascending: false })
         .range(start, start + pageSize - 1);
@@ -162,7 +165,7 @@ export default async function TransactionsPage({
         goals={(goalsResult.data ?? []) as Caixinha[]}
         categories={(categoriesResult.data ?? []) as Categoria[]}
         cards={(cardsResult.data ?? []) as Cartao[]}
-        invoiceItems={invoiceItems}
+        invoiceItems={itensDosCartoes(invoiceItems, await cartoesDoEspaco())}
         transactions={rootTransactions}
         financialEvents={transactions}
         paymentSummaryRows={paymentSummaries}

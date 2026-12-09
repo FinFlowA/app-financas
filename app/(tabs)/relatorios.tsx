@@ -21,7 +21,6 @@ import { fmtReais } from "../../lib/utils";
 import { dataNoFluxo, lancamentosDoFluxo } from "../../web/src/lib/fluxo-atrasados";
 import { lancamentosSemIncertos } from "../../web/src/lib/fluxo-incertos";
 import { transferenciasEntreContas } from "../../web/src/lib/fluxo-transferencias";
-import { filtroTransacoesVisiveis } from "../../web/src/lib/transacoes-visiveis";
 import { finFlowTheme, FinFlowTabHeader } from "../../constants/finflow-design";
 import {
   dataEfetivaTransacao,
@@ -30,6 +29,7 @@ import {
   isMovimentoObjetivo,
   isTransferencia,
 } from "../../lib/transacoes";
+import { filtroTransacoesDoEspacoApp, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 
 interface Transacao {
   valor: number;
@@ -100,6 +100,7 @@ const MESES_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho
 const getNomeMes = (mes: string) => MESES_FULL[parseInt(mes, 10) - 1];
 
 export default function RelatoriosScreen() {
+  const { espaco } = useEspaco();
   const { isDark, session } = useAppTheme();
   const novoTema = finFlowTheme(isDark);
   const { width: screenWidth } = useWindowDimensions();
@@ -171,12 +172,12 @@ export default function RelatoriosScreen() {
       // Uma promessa só para as contas (todas as visíveis), usada também no
       // filtro explícito das transações: o banco usa os índices em vez de ler
       // a tabela inteira (ver web/src/lib/transacoes-visiveis.ts).
-      const promessaContas = Promise.resolve(supabase.from("contas").select("id, nome, cor, saldo_inicial, arquivado"));
+      const promessaContas = Promise.resolve(noEspacoApp(supabase.from("contas").select("id, nome, cor, saldo_inicial, arquivado"), espaco));
       const [resT, resC] = await Promise.all([
         promessaContas.then((contasVisiveis) => fetchAllRows<Transacao>((from, to) => supabase
           .from("transacoes")
           .select("valor, tipo, status, data_vencimento, data_realizacao, conta_id, descricao, incerta")
-          .or(filtroTransacoesVisiveis(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
+          .or(filtroTransacoesDoEspacoApp(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
           .order("id", { ascending: true })
           .range(from, to))),
         promessaContas,
@@ -185,7 +186,7 @@ export default function RelatoriosScreen() {
       setTransacoes(resT.data ?? []);
       setContas((resC.data ?? []).filter((c) => !c.arquivado));
     } catch (e) { console.error(e); }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, espaco]);
 
   useFocusEffect(useCallback(() => { carregarDados(); }, [carregarDados]));
 

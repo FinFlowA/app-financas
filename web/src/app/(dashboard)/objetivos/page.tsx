@@ -4,6 +4,7 @@ import { anoAtualEmSaoPaulo } from "@/lib/date";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import type { Caixinha, Conta, Transacao } from "@/lib/types";
 import ObjetivosManager, { type ObjetivoComPrevisao } from "./objetivos-manager";
+import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 function movimentoDoObjetivo(transacao: Transacao, objetivo: Caixinha): boolean {
   if (transacao.descricao.includes(`[Objetivo:${objetivo.id}:`)) return true;
@@ -18,6 +19,7 @@ function ehResgate(descricao: string): boolean {
 
 export default async function ObjetivosPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -33,11 +35,11 @@ export default async function ObjetivosPage() {
     partnershipResult,
     rendimentosResult,
   ] = await Promise.all([
-    supabase.from("caixinhas")
-      .select("id, user_id, nome, meta_valor, saldo_atual, cor, icone, compartilhado, data_prazo, arquivado, version")
+    noEspacoDaConsulta(supabase.from("caixinhas")
+      .select("id, user_id, nome, meta_valor, saldo_atual, cor, icone, compartilhado, data_prazo, arquivado, version"), espaco)
       .order("arquivado").order("id"),
-    supabase.from("contas")
-      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version")
+    noEspacoDaConsulta(supabase.from("contas")
+      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco)
       .eq("arquivado", false).order("nome"),
     filtroVisiveis.then((filtro) => fetchAllRows((from, to) => supabase.from("transacoes")
       .select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, version, transacao_pai_id")

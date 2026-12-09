@@ -5,6 +5,7 @@ import { filtroTransacoesDoUsuario } from "@/lib/supabase/transacoes-visiveis";
 import { fetchAllRows } from "@/lib/supabase/pagination";
 import type { Cartao, Categoria, Conta, FaturaItem, Transacao } from "@/lib/types";
 import CartaoDetalheManager, { type PagamentoDaFatura } from "../cartao-detalhe-manager";
+import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 type CartaoDetalhePageProps = {
   params: Promise<{ id: string }>;
@@ -28,6 +29,7 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
   const faturaInformada = Array.isArray(query.fatura) ? query.fatura[0] : query.fatura;
   const mesSelecionado = mesValido(faturaInformada) ? faturaInformada : mesAtual;
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -42,9 +44,9 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
     { data: contasData, error: contasErro },
     { data: pagamentosData, error: pagamentosErro },
   ] = await Promise.all([
-    supabase
+    noEspacoDaConsulta(supabase
       .from("cartoes")
-      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version")
+      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version"), espaco)
       .eq("id", cartaoId)
       .maybeSingle(),
     fetchAllRows((from, to) => supabase
@@ -54,15 +56,15 @@ export default async function CartaoDetalhePage({ params, searchParams }: Cartao
       .order("data_compra", { ascending: false })
       .order("id", { ascending: false })
       .range(from, to)),
-    supabase
+    noEspacoDaConsulta(supabase
       .from("categorias")
-      .select("id, user_id, nome, cor, icone, tipo, ativa, version")
+      .select("id, user_id, nome, cor, icone, tipo, ativa, version"), espaco)
       .in("tipo", ["despesa", "ambos"])
       .order("ativa", { ascending: false })
       .order("nome"),
-    supabase
+    noEspacoDaConsulta(supabase
       .from("contas")
-      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version")
+      .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco)
       .eq("arquivado", false)
       .order("nome"),
     filtroVisiveis.then((filtro) => fetchAllRows((from, to) => supabase

@@ -38,6 +38,7 @@ import {
   salvarEdicaoFinanceira,
 } from "../../lib/offline-sync";
 import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seguranca";
+import { campoDoEspaco, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 
 interface Caixinha {
   id: number;
@@ -179,6 +180,7 @@ const LISTA_ICONES = [
 ];
 
 export default function CaixinhasScreen() {
+  const { espaco } = useEspaco();
   const { isDark, session, showToast, verificarLimite } = useAppTheme();
   const insets = useSafeAreaInsets();
   const novoTema = finFlowTheme(isDark);
@@ -270,8 +272,8 @@ export default function CaixinhasScreen() {
     if (!session?.user?.id) return;
     try {
       const [resCaixinhas, resContas, resParceria, resAgendamentos] = await Promise.all([
-        supabase.from("caixinhas").select("*"),  // RLS retorna próprias + compartilhadas do parceiro
-        supabase.from("contas").select("*"),      // RLS retorna próprias + compartilhadas do parceiro
+        noEspacoApp(supabase.from("caixinhas").select("*"), espaco),  // RLS retorna próprias + compartilhadas do parceiro
+        noEspacoApp(supabase.from("contas").select("*"), espaco),      // RLS retorna próprias + compartilhadas do parceiro
         supabase.from("parcerias").select("id, solicitante_id, convidado_id").eq("status", "aceito").or(
           `solicitante_id.eq.${session.user.id},convidado_id.eq.${session.user.id}`
         ),
@@ -311,7 +313,7 @@ export default function CaixinhasScreen() {
       // não devem receber nomes de tabela, colunas ou identificadores.
       if (__DEV__) console.error(error);
     }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, espaco]);
 
   useFocusEffect(useCallback(() => { carregarDados(); }, [carregarDados]));
 
@@ -441,7 +443,9 @@ export default function CaixinhasScreen() {
         setNomeCaixinha(""); setMetaValor(""); setSaldoInicialCaixinha("");
         setIconeSelecionado("savings"); setCaixinhaCompartilhada(false); setDataPrazoCriacao(null);
         setModalNovaVisivel(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        const avisoEspaco = await levarCriacaoParaEspaco("objetivo", resultado, espaco);
+        if (avisoEspaco) showToast(avisoEspaco, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else void carregarDados();
         return;
       } catch {
@@ -459,7 +463,7 @@ export default function CaixinhasScreen() {
     const { error } = await supabase.from("caixinhas").insert([{
       nome: nomeCaixinha, meta_valor: valorNum, saldo_atual: saldoInicial,
       cor: corSelecionada, icone: iconeSelecionado, user_id: session.user.id,
-      compartilhado: caixinhaCompartilhada, data_prazo: prazoStr,
+      compartilhado: caixinhaCompartilhada && espaco.empresaId === null, data_prazo: prazoStr, ...campoDoEspaco(espaco),
     }]);
 
     const avisoTeto = error ? mensagemTetoSeguranca(error) : null;

@@ -119,6 +119,12 @@ Handoffs datados são históricos. Em caso de divergência, prevalecem o código
 
 ## Desenvolvimento local
 
+### Controle empresarial (empresas) — 09/12/2026
+
+- Espaços separados: Pessoal e empresas, cada uma com contas, categorias, cartões e objetivos próprios; seletor no site (menu lateral) e no app (topo do Início); cadastro em /empresas. Transferências entre espaços aparecem nos dois lados.
+- Por enquanto liberado para todos os usuários (até 30 empresas cada). Detalhes em [docs/EMPRESAS.md](docs/EMPRESAS.md).
+- Clientes e fornecedores da empresa: cadastro em /contatos (site) e campo opcional no lançamento (site e app); cliente só em receita, fornecedor só em despesa. A conta conjunta fica só no Pessoal.
+
 ### Requisitos
 
 - Node.js LTS e npm.

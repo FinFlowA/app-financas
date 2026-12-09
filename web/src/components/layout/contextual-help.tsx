@@ -165,6 +165,34 @@ const HELP_BY_ROUTE: ReadonlyArray<{ route: string; exact?: boolean; content: He
     },
   },
   {
+    route: "/contatos",
+    content: {
+      ...FINN.organize,
+      title: "Clientes e fornecedores",
+      description: "Cadastre quem paga e quem recebe da empresa aberta e veja quanto cada um movimentou.",
+      items: [
+        "Cliente aparece nas receitas, fornecedor nas despesas; marque Ambos para quem faz os dois papéis.",
+        "No lançamento, escolha o cliente ou fornecedor no campo próprio, ao criar ou editar.",
+        "Cada cadastro mostra o que já foi recebido ou pago e o que ainda está pendente.",
+      ],
+      note: "Só existe dentro de uma empresa. Quem tem lançamentos pode ser arquivado, mas não excluído.",
+    },
+  },
+  {
+    route: "/empresas",
+    content: {
+      ...FINN.organize,
+      title: "Empresas",
+      description: "Cada empresa tem contas, categorias, cartões e lançamentos próprios, separados do Pessoal.",
+      items: [
+        "Crie a empresa aqui e troque de espaço pelo seletor do menu lateral.",
+        "Tudo o que você cria com uma empresa aberta fica nela.",
+        "Transferências entre o Pessoal e a empresa contam como aporte ou retirada, não como receita ou despesa.",
+      ],
+      note: "Arquivar uma empresa a esconde do seletor, sem apagar nada.",
+    },
+  },
+  {
     route: "/calendario",
     content: {
       ...FINN.organize,

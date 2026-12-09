@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { espacoAtual } from "@/lib/espaco-servidor";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasVerifiedFactor } from "@/lib/auth/mfa";
@@ -69,6 +70,7 @@ function formatPhone(value?: string | null) {
 
 export default async function SettingsPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
@@ -199,7 +201,9 @@ export default async function SettingsPage() {
 
       <PreferencesPanel userId={user.id} section="alerts" />
 
-      <div className="pt-2"><PartnershipPanel partnerships={partnerships} userId={user.id} userEmail={email} partnerName={partnerName} /></div>
+      <div className="pt-2">{espaco.empresaId === null
+        ? <PartnershipPanel partnerships={partnerships} userId={user.id} userEmail={email} partnerName={partnerName} />
+        : <p className="rounded-xl border border-border bg-surface-muted p-4 text-sm leading-6 text-foreground-muted">A conta conjunta vale só para o espaço Pessoal. Contas e objetivos de empresa não são compartilhados com o parceiro. Troque para o Pessoal no menu lateral para ver a parceria.</p>}</div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="ff-card p-5 sm:p-6">

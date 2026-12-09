@@ -1,5 +1,7 @@
 "use server";
 
+
+import { levarParaEspacoAtual } from "@/lib/espaco-servidor";
 import { revalidatePath } from "next/cache";
 import {
   executeManualFinancialAction,
@@ -52,7 +54,11 @@ export async function criarCartao(formData: FormData): Promise<ResultadoCartao> 
     due_day: vencimento,
     closing_day: fechamento,
   }, formString(formData, "request_id"));
-  if (!resultado.erro) revalidarCartoes();
+  if (!resultado.erro) {
+    const espacoErro = await levarParaEspacoAtual("cartao", resultado.data);
+    revalidarCartoes();
+    if (espacoErro) return { erro: `Cartão criado. ${espacoErro}` };
+  }
   return resultado;
 }
 

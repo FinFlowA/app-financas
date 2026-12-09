@@ -15,6 +15,8 @@ import type { MesFluxo, PontoSaldo } from "./fluxo-saldo-chart";
 import ReportOverview, { type SeriesDoFluxo } from "./report-overview";
 import styles from "./relatorios.module.css";
 import { normalizePlan, planHasFeature } from "@/lib/plan-entitlements";
+import { cartoesDoEspaco, espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
+import { itensDosCartoes } from "@/lib/espacos";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
@@ -133,6 +135,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const detailMonthIndex = validMonth(params.month, year === currentYear ? currentMonthIndex : 11);
   const detailMonth = `${year}-${String(detailMonthIndex + 1).padStart(2, "0")}`;
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -146,8 +149,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       .or(filtro)
       .order("id")
       .range(from, to))),
-    fetchAllRows((from, to) => supabase.from("categorias").select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version").range(from, to)),
-    supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version").eq("arquivado", false).order("nome"),
+    fetchAllRows((from, to) => noEspacoDaConsulta(supabase.from("categorias").select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version"), espaco).range(from, to)),
+    noEspacoDaConsulta(supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco).eq("arquivado", false).order("nome"),
     fetchAllRows((from, to) => supabase
       .from("fatura_itens")
       .select("id, cartao_id, user_id, descricao, valor, data_compra, mes_fatura, parcela_atual, total_parcelas, categoria_id, pago, grupo_parcela_id")
@@ -156,7 +159,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       .range(from, to)),
     supabase.rpc("get_my_entitlement"),
     // Vencimento das faturas: na visão diária, as compras do cartão contam nesse dia.
-    supabase.from("cartoes").select("id, dia_vencimento"),
+    noEspacoDaConsulta(supabase.from("cartoes").select("id, dia_vencimento"), espaco),
   ]);
   const entitlementRaw = Array.isArray(entitlementResult.data) ? entitlementResult.data[0] : entitlementResult.data;
   const entitlement = entitlementRaw && typeof entitlementRaw === "object" ? entitlementRaw as Record<string, unknown> : {};
@@ -222,7 +225,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   }
   const dueDayByCard = new Map(((cardsResult.data ?? []) as { id: number; dia_vencimento: number }[]).map((card) => [card.id, Number(card.dia_vencimento)]));
   if (allAccountsSelected) {
-    for (const item of invoicePurchasesInMonth((invoiceItemsResult.data ?? []) as FaturaItem[], detailMonth)) {
+    for (const item of invoicePurchasesInMonth(itensDosCartoes((invoiceItemsResult.data ?? []) as FaturaItem[], await cartoesDoEspaco()), detailMonth)) {
       const value = Number(item.valor);
       if (!Number.isFinite(value)) continue;
       detailExpense += value;
