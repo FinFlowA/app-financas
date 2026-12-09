@@ -1,5 +1,15 @@
 -- Empresas e espaços (etapa 1 do controle empresarial).
 --
+-- Reverter: (antes de existirem empresas com dados; com dados, mover os
+-- recursos para o Pessoal antes): drop trigger finflow_validar_espaco on
+-- public.contas, public.categorias, public.cartoes, public.caixinhas,
+-- public.transacoes e public.fatura_itens (um drop por tabela); drop function
+-- private.finflow_validar_espaco_do_lancamento(),
+-- private.finflow_validar_espaco_do_recurso(), public.definir_espaco_do_recurso(text, bigint, bigint),
+-- public.empresas_disponiveis(); alter table ... drop column empresa_id nas
+-- quatro tabelas; drop table public.empresas, private.empresas_liberadas;
+-- drop function private.finflow_validar_empresa().
+--
 -- Cada usuário tem o espaço Pessoal e pode ter empresas. Contas, categorias,
 -- cartões e objetivos pertencem a um espaço (`empresa_id`; vazio = Pessoal).
 -- Lançamentos e itens de fatura herdam o espaço da conta ou do cartão.
@@ -69,7 +79,7 @@ GRANT EXECUTE ON FUNCTION "public"."empresas_disponiveis"() TO "authenticated", 
 
 -- Criar empresa: só quem está liberado, até 30 por pessoa. Dono e data não mudam.
 CREATE OR REPLACE FUNCTION "private"."finflow_validar_empresa"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
+    LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 begin
@@ -107,7 +117,7 @@ CREATE INDEX IF NOT EXISTS "caixinhas_empresa_id_idx" ON "public"."caixinhas" US
 -- O espaço do recurso: empresa do mesmo dono; compartilhado com parceiro só
 -- no Pessoal; trocar de espaço só sem lançamentos.
 CREATE OR REPLACE FUNCTION "private"."finflow_validar_espaco_do_recurso"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
+    LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 declare
@@ -154,7 +164,7 @@ CREATE OR REPLACE TRIGGER "finflow_validar_espaco" BEFORE INSERT OR UPDATE ON "p
 -- Lançamento e item de fatura não misturam espaços (transferência entre
 -- contas de espaços diferentes é permitida).
 CREATE OR REPLACE FUNCTION "private"."finflow_validar_espaco_do_lancamento"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
+    LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 declare
