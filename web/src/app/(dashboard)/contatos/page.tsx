@@ -15,13 +15,17 @@ export default async function ContatosPage() {
   let totais: Record<number, ReturnType<typeof totaisPorContato> extends Map<number, infer T> ? T : never> = {};
   if (empresa) {
     const filtro = await filtroTransacoesDoUsuario(supabase);
-    const [contatosResult, transacoesResult] = await Promise.all([
+    const [contatosResult, transacoesResult, comprasResult] = await Promise.all([
       supabase.from("contatos").select("id, empresa_id, tipo, nome, documento, email, telefone, observacao, arquivado").eq("empresa_id", empresa.id).order("nome"),
       fetchAllRows((from, to) => supabase.from("transacoes").select("id, contato_id, tipo, valor, status").or(filtro).not("contato_id", "is", null).order("id").range(from, to)),
+      // Compras no cartão com fornecedor: pagas quando a fatura foi quitada.
+      fetchAllRows((from, to) => supabase.from("fatura_itens").select("id, contato_id, valor, pago").not("contato_id", "is", null).order("id").range(from, to)),
     ]);
-    if (contatosResult.error || transacoesResult.error) throw new Error("Não foi possível carregar clientes e fornecedores agora.");
+    if (contatosResult.error || transacoesResult.error || comprasResult.error) throw new Error("Não foi possível carregar clientes e fornecedores agora.");
     contatos = (contatosResult.data ?? []) as Contato[];
-    totais = Object.fromEntries(totaisPorContato((transacoesResult.data ?? []) as { contato_id: number; tipo: string; valor: number; status: string }[]));
+    const compras = ((comprasResult.data ?? []) as { contato_id: number; valor: number; pago: boolean }[])
+      .map((compra) => ({ contato_id: compra.contato_id, tipo: "despesa", valor: compra.valor, status: compra.pago ? "paga" : "pendente" }));
+    totais = Object.fromEntries(totaisPorContato([...((transacoesResult.data ?? []) as { contato_id: number; tipo: string; valor: number; status: string }[]), ...compras]));
   }
 
   return (

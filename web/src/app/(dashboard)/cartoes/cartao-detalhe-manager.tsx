@@ -10,6 +10,7 @@ import type { Cartao, Categoria, Conta, FaturaItem } from "@/lib/types";
 import { useRequestId } from "@/lib/use-request-id";
 import { editarCompra, estornarPagamentoFatura, excluirCompra } from "./actions";
 import { adicionarMeses, dataVencimento, formatarMesAno, faturaEstaFechada } from "./card-utils";
+import FornecedorField, { type FornecedorOpcao } from "./fornecedor-field";
 import NovaCompraForm from "./nova-compra-form";
 import PagarFaturaForm from "./pagar-fatura-form";
 import styles from "./cartoes.module.css";
@@ -48,11 +49,13 @@ function CompraActions({
   item,
   cartaoId,
   categorias,
+  fornecedores,
   bloqueado,
 }: {
   item: FaturaItem;
   cartaoId: number;
   categorias: Categoria[];
+  fornecedores: FornecedorOpcao[] | null;
   bloqueado: boolean;
 }) {
   const [painel, setPainel] = useState<"editar" | "excluir" | null>(null);
@@ -95,6 +98,7 @@ function CompraActions({
           <input type="hidden" name="purchase_id" value={item.id} />
           <input type="hidden" name="old_description" value={base} />
           <input type="hidden" name="old_category_id" value={item.categoria_id ?? ""} />
+          <input type="hidden" name="old_contact_id" value={item.contato_id ?? 0} />
           <label>
             <span className={styles.fieldLabel}>Descrição</span>
             <input name="description" required maxLength={100} defaultValue={base} className={inputClass()} />
@@ -113,6 +117,7 @@ function CompraActions({
               ))}
             </select>
           </label>
+          <FornecedorField fornecedores={fornecedores} atual={item.contato_id ?? null} className={styles.formFull} />
           {ehSerie && (
             <label className={styles.formFull}>
               <span className={styles.fieldLabel}>Aplicar em</span>
@@ -209,11 +214,13 @@ export default function CartaoDetalheManager({
   contas,
   pagamentos,
   mesSelecionado,
+  fornecedores = null,
   abrirNovaCompra = false,
 }: {
   cartao: Cartao;
   itens: FaturaItem[];
   categorias: Categoria[];
+  fornecedores?: FornecedorOpcao[] | null;
   contas: Conta[];
   pagamentos: PagamentoDaFatura[];
   mesSelecionado: string;
@@ -223,6 +230,7 @@ export default function CartaoDetalheManager({
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => Number(mesSelecionado.slice(0, 4)));
   const itensDaFatura = itens.filter((item) => item.mes_fatura === mesSelecionado);
+  const nomesFornecedores = new Map((fornecedores ?? []).map((contato) => [contato.id, contato.nome]));
   const totalFatura = itensDaFatura.reduce((total, item) => total + Number(item.valor), 0);
   const totalAberto = Math.max(0, itensDaFatura
     .filter((item) => !item.pago)
@@ -257,7 +265,7 @@ export default function CartaoDetalheManager({
         {!cartao.ativo ? (
           <span className={styles.cardStatus}>Cartão arquivado</span>
         ) : (
-          <NovaCompraForm cartaoId={cartao.id} diaFechamento={cartao.dia_fechamento} categorias={categorias} initiallyOpen={abrirNovaCompra} />
+          <NovaCompraForm cartaoId={cartao.id} diaFechamento={cartao.dia_fechamento} categorias={categorias} fornecedores={fornecedores} initiallyOpen={abrirNovaCompra} />
         )}
       </header>
 
@@ -329,6 +337,7 @@ export default function CartaoDetalheManager({
                   <p className={styles.itemMeta}>
                     {formatarData(item.data_compra)}
                     {item.total_parcelas > 1 && ` · ${item.parcela_atual}/${item.total_parcelas}`}
+                    {item.contato_id && nomesFornecedores.get(item.contato_id) && ` · ${nomesFornecedores.get(item.contato_id)}`}
                     {item.pago && " · Quitada"}
                     {!item.pago && fechada && " · Fatura fechada"}
                   </p>
@@ -338,10 +347,11 @@ export default function CartaoDetalheManager({
                 </p>
               </div>
               <CompraActions
-                key={`${item.id}-${item.descricao}-${item.categoria_id ?? "sem-categoria"}`}
+                key={`${item.id}-${item.descricao}-${item.categoria_id ?? "sem-categoria"}-${item.contato_id ?? 0}`}
                 item={item}
                 cartaoId={cartao.id}
                 categorias={categorias}
+                fornecedores={fornecedores}
                 bloqueado={!cartao.ativo || fechada}
               />
             </article>
