@@ -87,8 +87,8 @@ select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000
 select is((select count(*)::integer from public.contatos), 0, 'Outra pessoa não vê os contatos');
 select throws_ok(
   $$insert into public.contatos (empresa_id, tipo, nome) values ((select id from public.empresas where nome = 'Oficina Teste' limit 1), 'cliente', 'Intruso')$$,
-  '23502', null,
-  'Outra pessoa não cria contato sem empresa visível'
+  'P0001', 'FINFLOW_EMPRESA_INVALIDA',
+  'Outra pessoa não cria contato numa empresa que não é dela'
 );
 
 select * from finish();
