@@ -107,6 +107,7 @@ A referência atual está no [índice de documentação](./docs/README.md):
 - [Notificações](./docs/NOTIFICACOES.md)
 - [Pagamentos e planos](./docs/PAGAMENTOS_E_PLANOS.md)
 - [Assistente Finn](./docs/ASSISTENTE_FINN.md)
+- [Integração com o Muse](./docs/INTEGRACAO_MUSE.md)
 - [Rotas e telas](./docs/ROTAS_E_TELAS.md)
 - [Deploy e operação](./docs/DEPLOY_E_OPERACAO.md)
 - [Segurança](./docs/SEGURANCA.md)
