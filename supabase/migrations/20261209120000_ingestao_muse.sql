@@ -18,6 +18,9 @@
 --   * ai_transaction_origins aceita a origem 'muse' além de 'ai'.
 --
 -- Reverter: drop function public.muse_ingest_transaction(uuid, jsonb, uuid, boolean);
+--   ATENÇÃO: o delete abaixo apaga a marcação de origem dos lançamentos já
+--   criados pelo Muse (os lançamentos continuam). Com lançamentos reais, prefira
+--   só o drop da função e manter o check aceitando 'muse'.
 --   delete from public.ai_transaction_origins where source = 'muse';
 --   alter table public.ai_transaction_origins drop constraint ai_transaction_origins_source_check;
 --   alter table public.ai_transaction_origins add constraint ai_transaction_origins_source_check check (source = 'ai').
