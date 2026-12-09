@@ -19,7 +19,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000d2","role":"authenticated"}', true);
 select is(public.empresas_disponiveis(), true, 'Qualquer usuário logado vê o recurso');
 select lives_ok(
-  $insert into public.empresas (nome) values ('Outra pessoa')$,
+  $$insert into public.empresas (nome) values ('Outra pessoa')$$,
   'Qualquer usuário logado cria empresa'
 );
 
