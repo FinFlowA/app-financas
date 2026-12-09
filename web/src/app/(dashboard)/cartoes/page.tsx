@@ -6,9 +6,11 @@ import { invoicePresentationStatus } from "@/lib/invoice-status";
 import type { Cartao, FaturaItem } from "@/lib/types";
 import { adicionarMeses } from "./card-utils";
 import CartoesManager, { type CartaoResumo } from "./cartoes-manager";
+import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 export default async function CartoesPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   const mesAtual = mesAtualEmSaoPaulo();
   const proximoMes = adicionarMeses(mesAtual, 1);
 
@@ -16,9 +18,9 @@ export default async function CartoesPage() {
     { data: cartoesData, error: cartoesErro },
     { data: itensData, error: itensErro },
   ] = await Promise.all([
-    supabase
+    noEspacoDaConsulta(supabase
       .from("cartoes")
-      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version")
+      .select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version"), espaco)
       .order("ativo", { ascending: false })
       .order("id"),
     fetchAllRows((from, to) => supabase

@@ -1,5 +1,7 @@
 "use server";
 
+
+import { levarParaEspacoAtual } from "@/lib/espaco-servidor";
 import { revalidatePath } from "next/cache";
 import {
   executeManualFinancialAction,
@@ -67,7 +69,9 @@ export async function criarCategoria(_: CategoriaActionState, formData: FormData
   if (target !== null) payload[targetField] = target;
   const result = await executeManualFinancialAction("create_category", payload, formString(formData, "request_id"));
   if (result.erro) return result;
+  const espacoErro = await levarParaEspacoAtual("categoria", result.data);
   refreshCategories();
+  if (espacoErro) return { erro: `Categoria criada. ${espacoErro}` };
   return { erro: null, sucesso: "Categoria criada." };
 }
 

@@ -1,5 +1,7 @@
 "use server";
 
+
+import { compartilharNoEspacoAtual, levarParaEspacoAtual } from "@/lib/espaco-servidor";
 import { revalidatePath } from "next/cache";
 import {
   executeManualFinancialAction,
@@ -76,7 +78,18 @@ export async function criarObjetivo(formData: FormData): Promise<ResultadoObjeti
   };
   if (dataPrazo) payload.target_date = dataPrazo;
 
+  if (compartilhado) {
+    const bloqueio = await compartilharNoEspacoAtual();
+    if (bloqueio) return { erro: bloqueio };
+  }
   const resultado = await executeManualFinancialAction("create_goal", payload, requestId);
+  if (!resultado.erro) {
+    const espacoErro = await levarParaEspacoAtual("objetivo", resultado.data);
+    if (espacoErro) {
+      revalidarObjetivos();
+      return { erro: `Objetivo criado. ${espacoErro}` };
+    }
+  }
   if (!resultado.erro && compartilhado) {
     const goalId = resourceIdFromResult(resultado.data);
     if (!goalId) {

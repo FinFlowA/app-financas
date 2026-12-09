@@ -26,7 +26,6 @@ import SeletorLista from "../../components/SeletorLista";
 import OpcaoIncerto from "../../components/OpcaoIncerto";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IS_LOCAL_DEMO, supabase } from "../../lib/supabase";
-import { filtroTransacoesVisiveis } from "../../web/src/lib/transacoes-visiveis";
 import { fetchAllRows } from "../../lib/supabase-pagination";
 import { useAppTheme } from "../_layout";
 import { fmtReais, formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/utils";
@@ -69,6 +68,8 @@ import {
   serieTemIntervaloCurto,
   substituirDescricaoBase,
 } from "../../lib/transacoes";
+import { filtroTransacoesDoEspacoApp, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import { itensDosCartoes } from "../../web/src/lib/espacos";
 
 interface Categoria {
   id: number;
@@ -200,6 +201,7 @@ const normalizarBusca = (valor: string) => (valor || "")
   .replace(/[\u0300-\u036f]/g, "");
 
 export default function TransacoesScreen() {
+  const { espaco } = useEspaco();
   const { isDark, session, showToast } = useAppTheme();
   const router = useRouter();
   const navigateFromFlow = useFinFlowNavigation();
@@ -387,20 +389,20 @@ export default function TransacoesScreen() {
     try {
       // Uma promessa só para as contas (todas as visíveis), usada também no
       // filtro das transações, para a consulta não rodar em dobro.
-      const promessaContas = Promise.resolve(supabase.from("contas").select("id, nome, cor, saldo_inicial, arquivado"));
+      const promessaContas = Promise.resolve(noEspacoApp(supabase.from("contas").select("id, nome, cor, saldo_inicial, arquivado"), espaco));
       const [resCategorias, resContas, resTransacoes, resCartoes, resFaturas, resConciliadas, resOrigensIa] = await Promise.all([
-        supabase.from("categorias").select("id, nome, cor, icone, tipo, ativa").eq("user_id", session.user.id),
+        noEspacoApp(supabase.from("categorias").select("id, nome, cor, icone, tipo, ativa"), espaco).eq("user_id", session.user.id),
         promessaContas,
         // Filtro explícito pelas contas visíveis: o banco usa os índices em vez
         // de ler a tabela inteira (ver web/src/lib/transacoes-visiveis.ts).
         promessaContas.then((contasVisiveis) => fetchAllRows<Transacao>((from, to) => supabase
           .from("transacoes")
           .select("id, user_id, tipo, valor, data_vencimento, data_realizacao, descricao, categoria_id, conta_id, status, version, transacao_pai_id, incerta")
-          .or(filtroTransacoesVisiveis(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
+          .or(filtroTransacoesDoEspacoApp(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
           .order("id", { ascending: true })
           .range(from, to))),
-        supabase.from("cartoes").select("id, nome, cor, dia_vencimento").eq("user_id", session.user.id).eq("ativo", true),
-        supabase.from("fatura_itens").select("id, cartao_id, descricao, valor, mes_fatura, pago, categoria_id").eq("user_id", session.user.id),
+        noEspacoApp(supabase.from("cartoes").select("id, nome, cor, dia_vencimento"), espaco).eq("user_id", session.user.id).eq("ativo", true),
+        Promise.all([supabase.from("fatura_itens").select("id, cartao_id, descricao, valor, mes_fatura, pago, categoria_id").eq("user_id", session.user.id), noEspacoApp(supabase.from("cartoes").select("id"), espaco)]).then(([itens, cartoesDoEspaco]) => ({ ...itens, data: itens.data ? itensDosCartoes(itens.data, cartoesDoEspaco.data) : itens.data })),
         supabase.rpc("list_bank_reconciled_transaction_ids"),
         supabase.from("ai_transaction_origins").select("transaction_id").eq("user_id", session.user.id),
       ]);
@@ -488,7 +490,7 @@ export default function TransacoesScreen() {
       if (requisicaoAtual !== ultimaRequisicaoDadosRef.current) return;
       if (__DEV__) console.error("Falha ao atualizar o Histórico:", error);
     }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, espaco]);
 
   useFocusEffect(useCallback(() => {
     void carregarDados();

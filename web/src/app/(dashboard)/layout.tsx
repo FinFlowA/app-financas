@@ -14,16 +14,21 @@ import { LEGAL_DOCUMENT_VERSION } from "@/lib/auth/constants";
 import { ageFromIsoDate } from "@/lib/auth/validation";
 import { profileImageUrl } from "@/lib/auth/profile";
 import ProfileAvatar from "@/components/layout/profile-avatar";
+import SpaceSwitcher from "@/components/layout/space-switcher";
+import { espacoAtual } from "@/lib/espaco-servidor";
+import { valorDoEspaco } from "@/lib/espacos";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
   // getClaims() verifica o JWT localmente (sem round-trip ao servidor de auth
   // a cada navegação); o proxy.ts já fez a verificação forte contra o
   // servidor antes de deixar a requisição chegar aqui.
-  const [{ data }, { data: userData }] = await Promise.all([
+  const [{ data }, { data: userData }, espacos] = await Promise.all([
     supabase.auth.getClaims(),
     supabase.auth.getUser(),
+    espacoAtual(),
   ]);
+  const espacoValor = valorDoEspaco(espacos.espaco);
   if (typeof data?.claims.sub === "string") {
     // Recompõe de forma idempotente a janela móvel das séries fixas. Uma
     // indisponibilidade momentânea não deve impedir o acesso ao painel.
@@ -62,6 +67,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <aside className="ff-sidebar">
         <BrandLogo priority className="ff-sidebar__brand" />
 
+        <SpaceSwitcher atual={espacoValor} empresas={espacos.empresas} disponivel={espacos.disponivel} />
+
         <DashboardNav />
 
         <div className="ff-sidebar__footer">
@@ -78,6 +85,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="ff-app-content">
         <header className="ff-mobile-header">
           <BrandLogo priority />
+          <SpaceSwitcher compacto atual={espacoValor} empresas={espacos.empresas} disponivel={espacos.disponivel} />
         </header>
         <main id="conteudo-principal" className="ff-main-shell"><RouteFrame>{children}</RouteFrame></main>
       </div>

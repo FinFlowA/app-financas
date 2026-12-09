@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { carregarEspaco } from "../../lib/espaco-app";
 import { Tabs } from "expo-router";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useEffect, useRef, useState } from "react";
@@ -103,7 +104,10 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 export default function TabLayout() {
-  const { isDark } = useAppTheme();
+  const { isDark, session } = useAppTheme();
+  const userId = session?.user?.id;
+  // Espaço aberto (Pessoal ou empresa), salvo no aparelho por usuário.
+  useEffect(() => { if (userId) void carregarEspaco(userId).catch(() => {}); }, [userId]);
   const theme = finFlowTheme(isDark);
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 10 : 14);

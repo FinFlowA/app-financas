@@ -8,6 +8,8 @@ import { groupInvoiceItems } from "@/lib/invoices";
 import ReconciliationWorkspace, { type ReconciliationCandidate, type ReconciliationProgress } from "./reconciliation-workspace";
 import FeatureGate from "@/components/plans/feature-gate";
 import { normalizePlan, planHasFeature } from "@/lib/plan-entitlements";
+import { cartoesDoEspaco, espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
+import { itensDosCartoes } from "@/lib/espacos";
 
 type SummaryRow = { root_transaction_id: number; remaining_value: number };
 type ReconciledTransactionRow = { transaction_id: number };
@@ -17,6 +19,7 @@ const PAYMENT_SUMMARY_BATCH_SIZE = 500;
 
 export default async function ReconciliationPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -25,10 +28,10 @@ export default async function ReconciliationPage() {
   filtroVisiveis.catch(() => undefined);
   const [{ data: auth }, accountsResult, categoriesResult, transactionsResult, cardsResult, invoiceItemsResult, fingerprintsResult, counterpartsResult, reconciledTransactionsResult, entitlementResult] = await Promise.all([
     supabase.auth.getClaims(),
-    supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version").eq("arquivado", false).order("nome"),
-    fetchAllRows((from, to) => supabase.from("categorias").select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version").order("nome").range(from, to)),
+    noEspacoDaConsulta(supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco).eq("arquivado", false).order("nome"),
+    fetchAllRows((from, to) => noEspacoDaConsulta(supabase.from("categorias").select("id, user_id, nome, cor, icone, tipo, ativa, bloqueado_plano, version"), espaco).order("nome").range(from, to)),
     filtroVisiveis.then((filtro) => fetchAllRows((from, to) => supabase.from("transacoes").select("id, user_id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, transacao_pai_id, version").or(filtro).in("status", ["pendente", "paga"]).is("transacao_pai_id", null).order("data_vencimento", { ascending: false }).range(from, to))),
-    supabase.from("cartoes").select("id,user_id,nome,cor,limite,dia_vencimento,dia_fechamento,ativo,version").eq("ativo", true),
+    noEspacoDaConsulta(supabase.from("cartoes").select("id,user_id,nome,cor,limite,dia_vencimento,dia_fechamento,ativo,version"), espaco).eq("ativo", true),
     fetchAllRows((from, to) => supabase.from("fatura_itens").select("id,cartao_id,user_id,descricao,valor,data_compra,mes_fatura,parcela_atual,total_parcelas,categoria_id,pago,grupo_parcela_id").eq("pago", false).range(from, to)),
     supabase.rpc("list_bank_reconciliation_progress"),
     supabase.rpc("list_pending_bank_transfer_counterparts"),
@@ -83,7 +86,7 @@ export default async function ReconciliationPage() {
       remainingValue: Number(row.amount), kind: "transfer", status: "pendente",
     });
   }
-  const invoices = groupInvoiceItems((invoiceItemsResult.data ?? []) as FaturaItem[], (cardsResult.data ?? []) as Cartao[])
+  const invoices = groupInvoiceItems(itensDosCartoes((invoiceItemsResult.data ?? []) as FaturaItem[], await cartoesDoEspaco()), (cardsResult.data ?? []) as Cartao[])
     .filter((invoice) => !invoice.paid && invoice.total > 0);
   for (const account of accounts) for (const invoice of invoices) {
     // IDs negativos são apenas chaves locais da lista; nenhuma transação

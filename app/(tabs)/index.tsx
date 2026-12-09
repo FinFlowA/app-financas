@@ -27,7 +27,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { IS_LOCAL_DEMO, supabase } from "../../lib/supabase";
 import { fetchAllRows } from "../../lib/supabase-pagination";
 import { isInvoicePaymentAdjustment } from "../../lib/invoice-operations";
-import { filtroTransacoesVisiveis } from "../../web/src/lib/transacoes-visiveis";
 import { useAppTheme } from "../_layout";
 import { agendarNotificacoesDoApp } from "../../lib/notifications";
 import { usuarioPodeAcessarIA } from "../../constants/features";
@@ -52,6 +51,7 @@ import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seg
 import SeletorLista from "../../components/SeletorLista";
 import OpcaoIncerto from "../../components/OpcaoIncerto";
 import { saudacaoPorHora } from "../../lib/saudacao";
+import SeletorEspaco from "../../components/SeletorEspaco";
 import OndasCabecalho from "../../components/OndasCabecalho";
 import { useCampoFocadoVisivel, useSobreposicaoTeclado } from "../../hooks/use-teclado";
 import {
@@ -68,6 +68,8 @@ import {
   type FrequenciaRecorrencia,
   sufixoRecorrencia,
 } from "../../lib/transacoes";
+import { campoDoEspaco, filtroTransacoesDoEspacoApp, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import { itensDosCartoes } from "../../web/src/lib/espacos";
 
 const hojeIsoLocal = () => {
   const hoje = new Date();
@@ -269,6 +271,7 @@ const BarChartCategorias = React.memo(function BarChartCategorias({ dados, total
 });
 
 export default function Dashboard() {
+  const { espaco } = useEspaco();
   const { isDark, session, showToast, notificacoesAtivas, verificarLimite, mostrarModalLimite, plano, temPopupPrioritario, limites, limitsEnabled } = useAppTheme();
   const iaDisponivel = usuarioPodeAcessarIA(
     limitsEnabled && limites.iaOperacional,
@@ -891,24 +894,24 @@ export default function Dashboard() {
       if (!IS_LOCAL_DEMO) await supabase.rpc("refresh_my_recurring_schedules");
       // RLS retorna as contas próprias + as compartilhadas do parceiro. Uma
       // promessa só, usada duas vezes, para a consulta não rodar em dobro.
-      const promessaContas = Promise.resolve(supabase.from("contas").select("*"));
+      const promessaContas = Promise.resolve(noEspacoApp(supabase.from("contas").select("*"), espaco));
       const [resCategorias, resContas, resTransacoes, resParceria, resCaixinhas, resCartoes, resFaturas] = await Promise.all([
-        supabase.from("categorias").select("*").eq("user_id", session.user.id),
+        noEspacoApp(supabase.from("categorias").select("*"), espaco).eq("user_id", session.user.id),
         promessaContas,
         // Filtro explícito pelas contas visíveis: o banco usa os índices em vez
         // de ler a tabela inteira (ver web/src/lib/transacoes-visiveis.ts).
         promessaContas.then((contasVisiveis) => fetchAllRows<Transacao>((from, to) => supabase
           .from("transacoes")
           .select("id, tipo, valor, data_vencimento, data_realizacao, descricao, categoria_id, conta_id, status, transacao_pai_id")
-          .or(filtroTransacoesVisiveis(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
+          .or(filtroTransacoesDoEspacoApp(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
           .order("id", { ascending: true })
           .range(from, to))),
         supabase.from("parcerias").select("id, solicitante_id, convidado_id").eq("status", "aceito").or(
           `solicitante_id.eq.${session.user.id},convidado_id.eq.${session.user.id}`
         ),
-        supabase.from("caixinhas").select("id, nome, saldo_atual, meta_valor, data_prazo, cor, icone"),
-        supabase.from("cartoes").select("id, nome, dia_vencimento, dia_fechamento, limite").eq("user_id", session.user.id).eq("ativo", true),
-        supabase.from("fatura_itens").select("id, cartao_id, descricao, valor, data_compra, mes_fatura, categoria_id, pago").eq("user_id", session.user.id),
+        noEspacoApp(supabase.from("caixinhas").select("id, nome, saldo_atual, meta_valor, data_prazo, cor, icone"), espaco),
+        noEspacoApp(supabase.from("cartoes").select("id, nome, dia_vencimento, dia_fechamento, limite"), espaco).eq("user_id", session.user.id).eq("ativo", true),
+        Promise.all([supabase.from("fatura_itens").select("id, cartao_id, descricao, valor, data_compra, mes_fatura, categoria_id, pago").eq("user_id", session.user.id), noEspacoApp(supabase.from("cartoes").select("id"), espaco)]).then(([itens, cartoesDoEspaco]) => ({ ...itens, data: itens.data ? itensDosCartoes(itens.data, cartoesDoEspaco.data) : itens.data })),
       ]);
 
       if (requisicaoAtual !== ultimaRequisicaoDadosRef.current) return;
@@ -1016,7 +1019,7 @@ export default function Dashboard() {
       // um recurso temporariamente indisponível. Só apresente o estado offline
       // quando o monitor do dispositivo confirmar ausência de conexão.
     }
-  }, [notificacoesAtivas, session?.user?.id]);
+  }, [notificacoesAtivas, session?.user?.id, espaco]);
 
   useFocusEffect(useCallback(() => { carregarDados(); }, [carregarDados]));
 
@@ -1225,7 +1228,7 @@ export default function Dashboard() {
     }
     const { error } = await supabase.from("categorias").insert([{
       nome: nomeCategoria, cor: corSelecionada, icone: iconeSelecionado,
-      tipo: tipoNovaCategoria, ativa: 1, user_id: session.user.id,
+      tipo: tipoNovaCategoria, ativa: 1, user_id: session.user.id, ...campoDoEspaco(espaco),
       meta_mensal: tipoNovaCategoria === "receita" ? alvoNovo : null,
       limite_mensal: tipoNovaCategoria === "despesa" ? alvoNovo : null,
     }]);
@@ -1505,7 +1508,8 @@ export default function Dashboard() {
         "Contas compartilhadas ainda não podem ser salvas offline. Reconecte e tente novamente.",
       );
     }
-    const base = { nome: nomeConta, saldo_inicial: saldoNum, user_id: session.user.id, compartilhado: contaCompartilhada };
+    // Conta de empresa não é compartilhada com o parceiro (regra do banco).
+    const base = { nome: nomeConta, saldo_inicial: saldoNum, user_id: session.user.id, compartilhado: contaCompartilhada && espaco.empresaId === null, ...campoDoEspaco(espaco) };
     let res = await supabase.from("contas").insert([{ ...base, cor: corNovaConta }]);
     if (res.error && !mensagemErroLimitePlano(res.error, "contas", plano) && !mensagemTetoSeguranca(res.error)) {
       res = await supabase.from("contas").insert([base]);
@@ -2084,6 +2088,7 @@ export default function Dashboard() {
           <View style={styles.homeHeroTop}>
             <View style={{ flex: 1 }}>
               <Text style={styles.homeHeroGreeting}>{saudacaoPorHora()}, {nomeUsuario}</Text>
+              {session?.user?.id && <SeletorEspaco userId={session.user.id} isDark={isDark} />}
               <TouchableOpacity onPress={() => { setAnoTemp(mesAtual.getFullYear()); setMesTemp(mesAtual.getMonth()); setMostrarPickerMesAno(true); }} style={styles.homeMonthButton}>
                 <Text style={styles.homeMonthText}>{nomeDoMes}</Text>
                 <MaterialIcons name="keyboard-arrow-down" size={16} color="rgba(255,255,255,0.8)" />

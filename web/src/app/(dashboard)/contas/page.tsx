@@ -5,9 +5,11 @@ import { calcularSaldosPorConta } from "@/lib/transacoes";
 import { formatarReais } from "@/lib/format";
 import type { Conta, Transacao } from "@/lib/types";
 import AccountManager from "./account-manager";
+import { espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
 
 export default async function ContasPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // Filtro explícito das transações visíveis: o banco usa os índices em vez
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtroVisiveis = filtroTransacoesDoUsuario(supabase);
@@ -17,7 +19,7 @@ export default async function ContasPage() {
   const { data: authData } = await supabase.auth.getUser();
   if (!authData.user) throw new Error("Sessão inválida.");
   const [contasResult, transacoesResult, partnershipResult] = await Promise.all([
-    supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version").order("arquivado").order("nome"),
+    noEspacoDaConsulta(supabase.from("contas").select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco).order("arquivado").order("nome"),
     filtroVisiveis.then((filtro) => fetchAllRows((from, to) => supabase.from("transacoes")
       .select("id, conta_id, tipo, valor, descricao, status, data_vencimento, data_realizacao")
       .or(filtro)

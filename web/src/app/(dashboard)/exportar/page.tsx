@@ -6,9 +6,12 @@ import { fetchAllRows } from "@/lib/supabase/pagination";
 import { filtroTransacoesDoUsuario } from "@/lib/supabase/transacoes-visiveis";
 import type { DadosRelatorio } from "@/lib/relatorio";
 import ReportBuilder from "./report-builder";
+import { cartoesDoEspaco, espacoAtual, noEspacoDaConsulta } from "@/lib/espaco-servidor";
+import { itensDosCartoes } from "@/lib/espacos";
 
 export default async function ExportarPage() {
   const supabase = await createClient();
+  const { espaco } = await espacoAtual();
   // O plano vem antes dos dados: sem o recurso, nada além disso é carregado.
   const entitlementResult = await supabase.rpc("get_my_entitlement");
   const entitlementRaw = Array.isArray(entitlementResult.data) ? entitlementResult.data[0] : entitlementResult.data;
@@ -21,10 +24,10 @@ export default async function ExportarPage() {
   // de ler a tabela inteira (ver lib/transacoes-visiveis.ts).
   const filtro = await filtroTransacoesDoUsuario(supabase);
   const [accountsResult, categoriesResult, goalsResult, cardsResult, transactionsResult, invoiceItemsResult] = await Promise.all([
-    supabase.from("contas").select("id, nome, saldo_inicial, arquivado").order("nome"),
-    fetchAllRows((from, to) => supabase.from("categorias").select("id, nome, tipo, meta_mensal, limite_mensal").order("nome").range(from, to)),
-    supabase.from("caixinhas").select("id, nome, meta_valor, saldo_atual, data_prazo, arquivado").order("nome"),
-    supabase.from("cartoes").select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version").order("nome"),
+    noEspacoDaConsulta(supabase.from("contas").select("id, nome, saldo_inicial, arquivado"), espaco).order("nome"),
+    fetchAllRows((from, to) => noEspacoDaConsulta(supabase.from("categorias").select("id, nome, tipo, meta_mensal, limite_mensal"), espaco).order("nome").range(from, to)),
+    noEspacoDaConsulta(supabase.from("caixinhas").select("id, nome, meta_valor, saldo_atual, data_prazo, arquivado"), espaco).order("nome"),
+    noEspacoDaConsulta(supabase.from("cartoes").select("id, user_id, nome, cor, limite, dia_vencimento, dia_fechamento, ativo, version"), espaco).order("nome"),
     fetchAllRows((from, to) => supabase
       .from("transacoes")
       .select("id, conta_id, categoria_id, tipo, valor, descricao, data_vencimento, data_realizacao, status, incerta")
@@ -47,7 +50,7 @@ export default async function ExportarPage() {
     objetivos: (goalsResult.data ?? []) as DadosRelatorio["objetivos"],
     cartoes: (cardsResult.data ?? []) as DadosRelatorio["cartoes"],
     transacoes: (transactionsResult.data ?? []) as DadosRelatorio["transacoes"],
-    itensFatura: (invoiceItemsResult.data ?? []) as DadosRelatorio["itensFatura"],
+    itensFatura: itensDosCartoes((invoiceItemsResult.data ?? []) as DadosRelatorio["itensFatura"], await cartoesDoEspaco()),
     hoje: hojeEmSaoPaulo(),
   };
 

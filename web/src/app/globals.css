@@ -1061,3 +1061,15 @@ details[open] > summary {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Seletor de espaço (Pessoal ou empresa) */
+.ff-space-switcher { display: grid; gap: .35rem; margin: .25rem 0 .9rem; }
+.ff-space-switcher__label { display: grid; gap: .3rem; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--color-foreground-muted); }
+.ff-space-switcher__field { position: relative; display: flex; align-items: center; }
+.ff-space-switcher__dot { position: absolute; left: .8rem; width: .6rem; height: .6rem; border-radius: 999px; pointer-events: none; }
+.ff-space-switcher select { width: 100%; appearance: auto; border: 1px solid var(--color-border); background: var(--color-surface-muted); color: var(--color-foreground); border-radius: .8rem; padding: .6rem .75rem .6rem 1.9rem; font-size: .875rem; font-weight: 700; letter-spacing: normal; text-transform: none; }
+.ff-space-switcher select:disabled { opacity: .6; }
+.ff-space-switcher__manage { justify-self: start; font-size: .75rem; font-weight: 700; color: var(--color-primary); }
+.ff-space-switcher--compact { margin: 0; min-width: 9.5rem; }
+.ff-space-switcher--compact .ff-space-switcher__label > span:first-child { display: none; }
+.ff-space-switcher--compact select { padding-block: .45rem; font-size: .8rem; }

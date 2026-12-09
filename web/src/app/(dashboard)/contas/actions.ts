@@ -1,5 +1,7 @@
 "use server";
 
+
+import { compartilharNoEspacoAtual, levarParaEspacoAtual } from "@/lib/espaco-servidor";
 import { revalidatePath } from "next/cache";
 import { isAccountColor } from "@/lib/account-colors";
 import {
@@ -38,12 +40,21 @@ export async function criarConta(_: ContaActionState, formData: FormData): Promi
   if (!Number.isFinite(initialBalance) || initialBalance < 0) return { erro: "Informe um saldo inicial válido." };
   if (!isAccountColor(color)) return { erro: "Escolha uma cor disponível." };
 
+  if (shared) {
+    const bloqueio = await compartilharNoEspacoAtual();
+    if (bloqueio) return { erro: bloqueio };
+  }
   const result = await executeManualFinancialAction("create_account", {
     name,
     initial_balance: initialBalance,
     color,
   }, formString(formData, "request_id"));
   if (result.erro) return result;
+  const espacoErro = await levarParaEspacoAtual("conta", result.data);
+  if (espacoErro) {
+    refreshAccounts();
+    return { erro: `Conta criada. ${espacoErro}` };
+  }
   if (shared) {
     const accountId = resourceIdFromResult(result.data);
     if (!accountId) {
