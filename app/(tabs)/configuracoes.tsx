@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useEspaco } from "../../lib/espaco-app";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -106,6 +107,7 @@ function mensagemSeguraErroExclusao(error: unknown): string {
 }
 
 export default function ConfiguracoesScreen() {
+  const { espaco } = useEspaco();
   const { isDark, toggleTheme, isBiometricEnabled, toggleBiometric, session, showToast, notificacoesAtivas, toggleNotificacoes, plano, limitsEnabled } = useAppTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ abrirNotificacoes?: string; parceriaId?: string }>();
@@ -965,6 +967,17 @@ export default function ConfiguracoesScreen() {
 
           </>}
 
+          {/* Conta conjunta é do Pessoal: numa empresa, o vínculo com o parceiro
+              não se aplica (contas de empresa não são compartilhadas). */}
+          {espaco.empresaId !== null ? (
+            <>
+              <Text style={[styles.sectionTitle, { color: Cores.secundario, marginTop: 25 }]}>CONTA CONJUNTA</Text>
+              <View style={[styles.configGroup, { backgroundColor: Cores.card, borderColor: Cores.borda, padding: 18 }]}>
+                <Text style={{ color: Cores.texto, fontSize: 14, lineHeight: 20 }}>A conta conjunta vale só para o espaço Pessoal. Contas e objetivos de empresa não são compartilhados com o parceiro. Troque para o Pessoal no Início para ver a parceria.</Text>
+              </View>
+            </>
+          ) : (
+          <>
           {/* CONTA CONJUNTA: quatro estados — sem vínculo (convite), convite
               enviado, convite recebido e contas vinculadas. */}
           <Text style={[styles.sectionTitle, { color: Cores.secundario, marginTop: 25 }]}>CONTA CONJUNTA</Text>
@@ -1080,6 +1093,8 @@ export default function ConfiguracoesScreen() {
               </View>
             )}
           </View>
+          </>
+          )}
 
           {/* PLANO ATUAL */}
           <Text style={[styles.sectionTitle, { color: Cores.secundario, marginTop: 25 }]}>MEU PLANO</Text>

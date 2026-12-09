@@ -50,6 +50,7 @@ import { mensagemErroLimitePlano } from "../../lib/planos";
 import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seguranca";
 import SeletorLista from "../../components/SeletorLista";
 import OpcaoIncerto from "../../components/OpcaoIncerto";
+import CampoContato from "../../components/CampoContato";
 import { saudacaoPorHora } from "../../lib/saudacao";
 import SeletorEspaco from "../../components/SeletorEspaco";
 import OndasCabecalho from "../../components/OndasCabecalho";
@@ -63,12 +64,13 @@ import {
   getContaDestinoTransferencia,
   descricaoVisivel,
   idDoLancamentoCriado,
+  idsDosLancamentosCriados,
   isMovimentoObjetivo,
   isTransferencia,
   type FrequenciaRecorrencia,
   sufixoRecorrencia,
 } from "../../lib/transacoes";
-import { campoDoEspaco, filtroTransacoesDoEspacoApp, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import { campoDoEspaco, filtroTransacoesDoEspacoApp, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 import { itensDosCartoes } from "../../web/src/lib/espacos";
 
 const hojeIsoLocal = () => {
@@ -427,6 +429,7 @@ export default function Dashboard() {
   const [foiPago, setFoiPago] = useState(true);
   // "Não tenho certeza deste lançamento" (só em receita ou despesa única a receber ou a pagar).
   const [incertoNovo, setIncertoNovo] = useState(false);
+  const [contatoNovo, setContatoNovo] = useState<number | null>(null);
   const conclusaoMovimentoObjetivoRequestIdsRef = useRef(new Map<string, string>());
   const corTipoTransacao = tipoTransacao === "despesa"
     ? "#E76F51"
@@ -1218,7 +1221,10 @@ export default function Dashboard() {
         setIconeSelecionado("label");
         setAlvoNovaCategoria("");
         setModalCatVisivel(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        // Com uma empresa aberta, a categoria nova vai para ela.
+        const avisoEspacoCat = await levarCriacaoParaEspaco("categoria", resultado, espaco);
+        if (avisoEspacoCat) showToast(avisoEspacoCat, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else void carregarDados();
         return;
       } catch {
@@ -1493,7 +1499,9 @@ export default function Dashboard() {
         setContaCompartilhada(false);
         setCorNovaConta(PALETA_CORES[6]);
         setModalContaVisivel(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        const avisoEspacoConta = await levarCriacaoParaEspaco("conta", resultado, espaco);
+        if (avisoEspacoConta) showToast(avisoEspacoConta, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else void carregarDados();
         return;
       } catch {
@@ -1736,6 +1744,8 @@ export default function Dashboard() {
         setContaSelecionadaId(null); setContaDestinoId(null); setCaixinhaDestinoId(null); setFrequencia("unica");
         setNumParcelas("2"); setModoValorParcelado("parcela"); setFrequenciaFixa("mensal"); setFrequenciaParcelada("mensal"); setDataSelecionada(new Date()); setFoiPago(true);
         setIncertoNovo(false);
+        const contatoEscolhido = contatoNovo;
+        setContatoNovo(null);
         setModalTransVisivel(false);
         // A marcação de incerto vai depois da criação, no lançamento criado.
         if (marcarIncerto) {
@@ -1744,6 +1754,14 @@ export default function Dashboard() {
             ? await supabase.from("transacoes").update({ incerta: true }).eq("id", idCriado)
             : { error: true };
           if (erroIncerto) showToast("Lançamento salvo, mas não foi possível marcá-lo como incerto. Edite o lançamento para marcar.", "info");
+        }
+        // Cliente ou fornecedor (empresa): em todos os lançamentos criados.
+        if (contatoEscolhido !== null) {
+          const ids = resultado.state === "synced" ? idsDosLancamentosCriados(resultado.result) : [];
+          const { error: erroContato } = ids.length
+            ? await supabase.from("transacoes").update({ contato_id: contatoEscolhido }).in("id", ids)
+            : { error: true };
+          if (erroContato) showToast("Lançamento salvo, mas sem o cliente ou fornecedor. Edite o lançamento para escolher.", "info");
         }
         if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else void carregarDados();
@@ -3620,6 +3638,16 @@ export default function Dashboard() {
                     />
                   )}
                 </>
+              )}
+
+              {tipoTransacao !== "transferencia" && (
+                <CampoContato
+                  key={tipoTransacao}
+                  tipo={tipoTransacao}
+                  valor={contatoNovo}
+                  onMudar={setContatoNovo}
+                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: Cores.borda, fundo: Cores.inputFundo, cartao: Cores.cardFundo }}
+                />
               )}
 
               <Text style={[styles.transactionSectionLabel, { color: Cores.textoSecundario }]}>Detalhes</Text>

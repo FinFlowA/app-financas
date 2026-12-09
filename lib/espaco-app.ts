@@ -73,3 +73,23 @@ export function filtroTransacoesDoEspacoApp(userId: string, idsContasDoEspaco: n
 export function campoDoEspaco(espaco: Espaco): { empresa_id?: number } {
   return !IS_LOCAL_DEMO && espaco.empresaId !== null ? { empresa_id: espaco.empresaId } : {};
 }
+
+type TipoRecurso = "conta" | "categoria" | "cartao" | "objetivo";
+
+/**
+ * A criação pela RPC financeira nasce no Pessoal. Com uma empresa aberta, leva o
+ * recurso criado para ela. Devolve um aviso curto quando não consegue (ou null).
+ */
+export async function levarCriacaoParaEspaco(
+  tipo: TipoRecurso,
+  resultado: { state: string; result?: unknown },
+  espaco: Espaco,
+): Promise<string | null> {
+  if (IS_LOCAL_DEMO || espaco.empresaId === null) return null;
+  if (resultado.state === "queued") return "Salvo offline no Pessoal: ao reconectar, mova-o para a empresa pelo site.";
+  const bruto = resultado.result && typeof resultado.result === "object" ? (resultado.result as Record<string, unknown>).id : null;
+  const id = Number(bruto);
+  if (!Number.isSafeInteger(id) || id <= 0) return "Criado no Pessoal: não foi possível levá-lo à empresa.";
+  const { error } = await supabase.rpc("definir_espaco_do_recurso", { p_tipo: tipo, p_id: id, p_empresa_id: espaco.empresaId });
+  return error ? "Criado no Pessoal: não foi possível levá-lo à empresa." : null;
+}

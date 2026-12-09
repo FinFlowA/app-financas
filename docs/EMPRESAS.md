@@ -27,9 +27,19 @@ Cada conta do FinFlow tem o espaço **Pessoal** e pode ter **empresas**. Cada em
 - Espaço salvo por usuário no aparelho (`lib/espaco-app.ts`), carregado no layout das abas.
 - Seletor no topo do Início (`components/SeletorEspaco.tsx`), com criação de empresa. Editar e arquivar: no site.
 - No modo demonstração, os filtros de espaço não são aplicados.
+- Conta, cartão, objetivo e categoria criados pela RPC financeira nascem no Pessoal; com uma empresa aberta, `levarCriacaoParaEspaco` os leva para ela. Criação feita offline fica no Pessoal (o app avisa).
+
+## Clientes e fornecedores (`20261211120000_clientes_e_fornecedores.sql`)
+
+- Tabela `public.contatos` (sempre de uma empresa): tipo `cliente`, `fornecedor` ou `ambos`; nome, documento, e-mail, telefone e observação opcionais; pode ser arquivado. RLS só do dono.
+- `transacoes.contato_id` (opcional, `ON DELETE SET NULL`). O gatilho `finflow_validar_contato_do_lancamento` exige: contato do mesmo usuário, conta do lançamento na mesma empresa do contato, só receita ou despesa (nada de transferência, objetivo ou pagamento de fatura), cliente em receita e fornecedor em despesa (`ambos` serve aos dois).
+- Site: cadastro em `/contatos` (criar, editar, arquivar, excluir só sem lançamentos), com recebido, a receber, pago e a pagar de cada um; campo no Novo lançamento e no Editar, só com uma empresa aberta. Em série, "esta e as próximas" leva o contato às parcelas pendentes.
+- App: campo no Novo lançamento e no Editar (`components/CampoContato.tsx`), com cadastro rápido só pelo nome. Documento, telefone e e-mail: no site.
+- Teste de banco: `supabase/tests/clientes_e_fornecedores.test.sql`.
 
 ## Ainda não feito
 
 - Finn restrito ao espaço aberto (hoje ele vê todos os espaços).
-- Fornecedores e clientes (etapa 2).
+- Conta conjunta: só no Pessoal (em empresa, Configurações mostra um aviso no lugar).
+- Fornecedor nas compras do cartão (itens de fatura).
 - Limite de empresas por plano (hoje: liberado para todos, até 30).

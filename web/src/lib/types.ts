@@ -81,6 +81,8 @@ export interface Transacao {
   transacao_pai_id: number | null;
   /** Receita ou despesa única pendente marcada como "não tenho certeza". */
   incerta?: boolean;
+  /** Cliente (receita) ou fornecedor (despesa), em empresa. */
+  contato_id?: number | null;
 }
 
 export interface Parceria {

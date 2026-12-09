@@ -261,3 +261,10 @@ export function novaDataItemSerie(dataItem: string, dataAntiga: string, dataNova
   const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   return `${ano}-${String(mes).padStart(2, "0")}-${String(Math.min(novoDia, ultimoDia)).padStart(2, "0")}`;
 }
+
+/** Todos os ids criados por uma ação (série parcelada ou fixa inclui todos). */
+export function idsDosLancamentosCriados(resultado: unknown): number[] {
+  const dados = (resultado ?? {}) as { transaction_ids?: unknown[]; transaction_id?: unknown };
+  const ids = dados.transaction_ids ?? [dados.transaction_id];
+  return ids.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+}

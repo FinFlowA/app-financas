@@ -38,7 +38,7 @@ import {
   salvarEdicaoFinanceira,
 } from "../../lib/offline-sync";
 import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seguranca";
-import { campoDoEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import { campoDoEspaco, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 
 interface Caixinha {
   id: number;
@@ -443,7 +443,9 @@ export default function CaixinhasScreen() {
         setNomeCaixinha(""); setMetaValor(""); setSaldoInicialCaixinha("");
         setIconeSelecionado("savings"); setCaixinhaCompartilhada(false); setDataPrazoCriacao(null);
         setModalNovaVisivel(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        const avisoEspaco = await levarCriacaoParaEspaco("objetivo", resultado, espaco);
+        if (avisoEspaco) showToast(avisoEspaco, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else void carregarDados();
         return;
       } catch {

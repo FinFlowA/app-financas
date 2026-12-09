@@ -24,6 +24,7 @@ import FinFlowPopup from "../../components/FinFlowPopup";
 import CalendarioPopup from "../../components/CalendarioPopup";
 import SeletorLista from "../../components/SeletorLista";
 import OpcaoIncerto from "../../components/OpcaoIncerto";
+import CampoContato from "../../components/CampoContato";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IS_LOCAL_DEMO, supabase } from "../../lib/supabase";
 import { fetchAllRows } from "../../lib/supabase-pagination";
@@ -114,6 +115,7 @@ interface Transacao {
   criado_por_ia?: boolean;
   /** Receita ou despesa única pendente marcada como "não tenho certeza". */
   incerta?: boolean;
+  contato_id?: number | null;
 }
 
 type ItemHistorico =
@@ -271,6 +273,7 @@ export default function TransacoesScreen() {
   const [editCategoriaId, setEditCategoriaId] = useState<number | null>(null);
   const [editContaId, setEditContaId] = useState<number | null>(null);
   const [editIncerto, setEditIncerto] = useState(false);
+  const [editContatoId, setEditContatoId] = useState<number | null>(null);
   const [mostrarCalendarioEdit, setMostrarCalendarioEdit] = useState(false);
   const [modalOpcoesSerie, setModalOpcoesSerie] = useState<{
     titulo: string; descricao: string;
@@ -397,7 +400,7 @@ export default function TransacoesScreen() {
         // de ler a tabela inteira (ver web/src/lib/transacoes-visiveis.ts).
         promessaContas.then((contasVisiveis) => fetchAllRows<Transacao>((from, to) => supabase
           .from("transacoes")
-          .select("id, user_id, tipo, valor, data_vencimento, data_realizacao, descricao, categoria_id, conta_id, status, version, transacao_pai_id, incerta")
+          .select("id, user_id, tipo, valor, data_vencimento, data_realizacao, descricao, categoria_id, conta_id, status, version, transacao_pai_id, incerta, contato_id")
           .or(filtroTransacoesDoEspacoApp(session.user.id, (contasVisiveis.data ?? []).map((conta: { id: number }) => conta.id)))
           .order("id", { ascending: true })
           .range(from, to))),
@@ -997,6 +1000,7 @@ export default function TransacoesScreen() {
     setEditCategoriaId(t.categoria_id);
     setEditContaId(t.conta_id);
     setEditIncerto(t.incerta === true);
+    setEditContatoId(t.contato_id ?? null);
     setModalEditarTransVisivel(true);
   };
 
@@ -1014,6 +1018,11 @@ export default function TransacoesScreen() {
     if (error) showToast("Não foi possível mudar a marcação de incerto. Tente novamente com conexão.", "info");
   };
 
+  const gravarContato = async (id: number, contatoId: number | null) => {
+    const { error } = await supabase.from("transacoes").update({ contato_id: contatoId }).eq("id", id);
+    if (error) showToast("Não foi possível mudar o cliente ou fornecedor. Tente novamente com conexão.", "info");
+  };
+
   const executarEdicao = async (apenasEsta: boolean) => {
     if (!transacaoEditando) return;
     const incertoMudou = apenasEsta && podeSerIncerta(transacaoEditando) && editStatus === "pendente"
@@ -1029,7 +1038,9 @@ export default function TransacoesScreen() {
     const valorNum = valorDaEntradaMoeda(editValor);
     if (!Number.isFinite(valorNum) || valorNum <= 0) return Alert.alert("Aviso", "Valor inválido.");
     const dataFormatada = `${editData.getFullYear()}-${String(editData.getMonth() + 1).padStart(2, "0")}-${String(editData.getDate()).padStart(2, "0")}`;
-    const campos = { valor: valorNum, status: editStatus, categoria_id: editCategoriaId, conta_id: editContaId };
+    // Cliente ou fornecedor: só muda se a tela ofereceu e a pessoa trocou.
+    const contatoMudou = editContatoId !== (transacaoEditando.contato_id ?? null);
+    const campos = { valor: valorNum, status: editStatus, categoria_id: editCategoriaId, conta_id: editContaId, ...(contatoMudou ? { contato_id: editContatoId } : {}) };
 
     const transacaoDoUsuarioAtual = transacaoEditando.user_id === session.user.id;
     if (!IS_LOCAL_DEMO && apenasEsta && transacaoDoUsuarioAtual && editStatus === transacaoEditando.status) {
@@ -1045,10 +1056,9 @@ export default function TransacoesScreen() {
         changes.category_id = editCategoriaId;
       }
       if (Object.keys(changes).length === 0) {
-        if (incertoMudou) {
-          await gravarIncerto(transacaoEditando.id, editIncerto);
-          void carregarDados();
-        }
+        if (contatoMudou) await gravarContato(transacaoEditando.id, editContatoId);
+        if (incertoMudou) await gravarIncerto(transacaoEditando.id, editIncerto);
+        if (contatoMudou || incertoMudou) void carregarDados();
         setModalEditarTransVisivel(false);
         setTransacaoEditando(null);
         return;
@@ -1066,6 +1076,7 @@ export default function TransacoesScreen() {
         if (resultado.state === "uncertain") {
           return Alert.alert("Sessão alterada", "Não foi possível confirmar a edição. Entre novamente e confira os dados antes de reenviar.");
         }
+        if (contatoMudou && resultado.state === "synced") await gravarContato(transacaoEditando.id, editContatoId);
         if (incertoMudou) await gravarIncerto(transacaoEditando.id, editIncerto);
         setModalEditarTransVisivel(false);
         setTransacaoEditando(null);
@@ -3049,6 +3060,18 @@ export default function TransacoesScreen() {
                     bordaDestacada={false}
                   />
                 </>
+              )}
+
+              {(transacaoEditando.tipo === "receita" || transacaoEditando.tipo === "despesa")
+                && !isTransferencia(transacaoEditando.descricao)
+                && !isMovimentoObjetivo(transacaoEditando.descricao)
+                && !parseInvoicePaymentMarker(transacaoEditando.descricao) && (
+                <CampoContato
+                  tipo={transacaoEditando.tipo}
+                  valor={editContatoId}
+                  onMudar={setEditContatoId}
+                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: Cores.borda, fundo: Cores.pillFundo, cartao: Cores.cardFundo }}
+                />
               )}
 
               {podeSerIncerta(transacaoEditando) && !pago && (

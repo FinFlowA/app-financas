@@ -94,7 +94,7 @@ import {
 } from "../../lib/offline-sync";
 import { invoicePresentationStatus } from "../../web/src/lib/invoice-status";
 import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seguranca";
-import { campoDoEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
+import { campoDoEspaco, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 import { itensDosCartoes } from "../../web/src/lib/espacos";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -455,7 +455,9 @@ export default function CartoesScreen() {
         setNomeCartao(""); setLimiteCartao(""); setDiaVencimento("10"); setDiaFechamento("3");
         setCorCartao(CORES_CARTAO[0]);
         setModalNovoCartao(false);
-        if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
+        const avisoEspaco = await levarCriacaoParaEspaco("cartao", resultado, espaco);
+        if (avisoEspaco) showToast(avisoEspaco, "info");
+        else if (resultado.state === "queued") showToast(OFFLINE_SAVED_MESSAGE, "info");
         else {
           showToast("Cartão criado com sucesso ✓", "success");
           void carregarDados();
