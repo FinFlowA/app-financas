@@ -26,6 +26,7 @@ npm run test:app-helpers
 npm run test:finn-product-guidance
 npm run test:flow-screens
 npm run test:edge-security
+npm run test:muse-ingest
 npm run test:local-demo
 ```
 
@@ -116,7 +117,7 @@ Em resumo, com 50 pessoas simultâneas, 95% das aberturas do Início passaram de
 
 ## Banco (pgTAP)
 
-`supabase/tests/*.test.sql` testa o comportamento do banco (tetos de segurança, tamanho dos textos, permissões, `pg_net`, registro de push, visibilidade das regras de acesso, renovação das séries fixas, periodicidade das parcelas, metas e limites das categorias, o limite utilizado do cartão, o encerramento de fixas com "esta e as próximas" e o lançamento incerto) num banco Supabase vazio com todas as migrations aplicadas. Precisa de Docker:
+`supabase/tests/*.test.sql` testa o comportamento do banco (tetos de segurança, tamanho dos textos, permissões, `pg_net`, registro de push, visibilidade das regras de acesso, renovação das séries fixas, periodicidade das parcelas, metas e limites das categorias, o limite utilizado do cartão, o encerramento de fixas com "esta e as próximas" o lançamento incerto e a ingestão do Muse) num banco Supabase vazio com todas as migrations aplicadas. Precisa de Docker:
 
 ```bash
 supabase db start

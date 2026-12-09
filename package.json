@@ -29,6 +29,7 @@
     "test:finn-product-guidance": "node scripts/run-finn-product-guidance-tests.cjs",
     "test:flow-screens": "node scripts/run-flow-screen-tests.cjs",
     "test:edge-security": "node scripts/run-edge-security-tests.cjs",
+    "test:muse-ingest": "node scripts/run-muse-ingest-tests.cjs",
     "test:local-demo": "node scripts/verify-local-demo-isolation.cjs && node scripts/run-local-demo-behavior-tests.cjs",
     "security:check": "node scripts/security-check.cjs",
     "monitor:ai": "node scripts/check-ai-health.cjs"

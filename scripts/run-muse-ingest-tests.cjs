@@ -1,0 +1,116 @@
+// Testes da ingestão do Muse (supabase/functions/muse-ingest): validação do
+// payload, token por hash, chave de idempotência, payload da RPC canônica e
+// tradução dos erros do banco em HTTP. A parte do banco (conta de outra
+// pessoa, categoria, replay e conflito) está em supabase/tests/ingestao_muse.test.sql.
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const ts = require("typescript");
+
+const root = path.resolve(__dirname, "..");
+const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const equal = (actual, expected, message) => assert(JSON.stringify(actual) === JSON.stringify(expected), `${message}: ${JSON.stringify(actual)} != ${JSON.stringify(expected)}`);
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "finflow-muse-"));
+const modulePath = path.join(tempDir, "core.cjs");
+fs.writeFileSync(modulePath, ts.transpileModule(read("supabase/functions/muse-ingest/core.ts"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText);
+const core = require(modulePath);
+
+const userId = "f0000000-0000-4000-8000-0000000000aa";
+const base = {
+  idempotency_key: "muse-2026-12-06-0f1e2d3c",
+  tipo: "despesa",
+  valor_centavos: 2490,
+  data_vencimento: "2026-12-06",
+  data_realizacao: "2026-12-06",
+  descricao: "Crunchyroll",
+  conta_id: 12,
+  categoria_id: 34,
+  incerta: false,
+  origem: "muse",
+  confirmado_pelo_usuario: true,
+};
+
+(async () => {
+  // Validação.
+  const ok = core.validateMusePayload(base);
+  assert(ok.ok, "payload válido precisa passar");
+  equal(core.rpcPayload(ok.value), {
+    type: "despesa", value: 24.9, description: "Crunchyroll", status: "paga", scheduled_date: "2026-12-06",
+    realization_date: "2026-12-06", account_id: 12, category_id: 34, frequency: "unica",
+  }, "payload da RPC (despesa paga)");
+  const receita = core.validateMusePayload({ ...base, tipo: "receita", data_realizacao: null, incerta: true });
+  assert(receita.ok, "receita pendente incerta precisa passar");
+  equal(core.rpcPayload(receita.value).status, "pendente", "sem data de realização fica pendente");
+  equal(core.rpcPayload(receita.value).realization_date, undefined, "pendente não manda realization_date");
+
+  const recusa = (patch, status, code, label) => {
+    const result = core.validateMusePayload({ ...base, ...patch });
+    assert(!result.ok && result.status === status && result.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(result)}`);
+  };
+  recusa({ confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "sem confirmação");
+  recusa({ confirmado_pelo_usuario: "true" }, 403, "MUSE_CONFIRMATION_REQUIRED", "confirmação como texto");
+  recusa({ valor_centavos: 0 }, 422, "MUSE_INVALID_VALUE", "valor zero");
+  recusa({ valor_centavos: -100 }, 422, "MUSE_INVALID_VALUE", "valor negativo");
+  recusa({ valor_centavos: 10.5 }, 422, "MUSE_INVALID_VALUE", "valor não inteiro");
+  recusa({ tipo: "transferencia" }, 422, "MUSE_INVALID_TYPE", "transferência não entra");
+  recusa({ data_vencimento: "2026-02-30" }, 422, "MUSE_INVALID_DUE_DATE", "data impossível");
+  recusa({ descricao: "   " }, 422, "MUSE_INVALID_DESCRIPTION", "descrição vazia");
+  recusa({ descricao: "x".repeat(201) }, 422, "MUSE_INVALID_DESCRIPTION", "descrição longa");
+  recusa({ descricao: "Teste [Transf.]" }, 422, "MUSE_INVALID_DESCRIPTION", "marcadores internos");
+  recusa({ conta_id: "abc" }, 422, "MUSE_INVALID_ACCOUNT", "conta inválida");
+  recusa({ categoria_id: 0 }, 422, "MUSE_INVALID_CATEGORY", "categoria inválida");
+  recusa({ origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", "origem diferente");
+  recusa({ idempotency_key: "curta" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", "chave curta");
+  recusa({ incerta: true }, 422, "MUSE_UNCERTAIN_REQUIRES_PENDING", "incerto já realizado");
+  recusa({ user_id: userId }, 422, "MUSE_UNKNOWN_FIELD", "campo extra (ex.: user_id)");
+
+  // Token: só o hash fica no secret; token errado, curto ou de outro formato não passa.
+  const token = crypto.randomBytes(32).toString("base64url");
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  const keys = core.parseMuseKeys(`${userId}:${hash}, lixo, ${"f0000000-0000-4000-8000-0000000000bb"}:${"0".repeat(64)}`);
+  equal(keys.length, 2, "lê só as entradas válidas do secret");
+  equal(await core.userForToken(token, keys), userId, "token certo identifica o dono");
+  equal(await core.userForToken(`${token}x`, keys), null, "token errado");
+  equal(await core.userForToken("", keys), null, "sem token");
+  equal(await core.userForToken("curto", keys), null, "token curto");
+  equal(core.parseMuseKeys(undefined).length, 0, "sem secret, sem chaves");
+
+  // Idempotência: a mesma chave do mesmo usuário dá sempre o mesmo UUID; usuários diferentes, não.
+  const a = await core.idempotencyUuid(userId, base.idempotency_key);
+  equal(a, await core.idempotencyUuid(userId, base.idempotency_key), "UUID estável");
+  assert(a !== await core.idempotencyUuid("f0000000-0000-4000-8000-0000000000bb", base.idempotency_key), "usuários não se misturam");
+  assert(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(a), `UUID no formato aceito pela RPC: ${a}`);
+
+  // Erros do banco viram HTTP sem detalhes internos.
+  const mapa = [
+    ["OFFLINE_IDEMPOTENCY_CONFLICT", 409], ["OFFLINE_RATE_LIMITED", 429], ["FINFLOW_TETO_SEGURANCA:transacoes:diario:500", 429],
+    ["plan limit reached", 429], ["AI_ACCOUNT_NOT_FOUND", 403], ["AI_CATEGORY_NOT_FOUND_OR_INCOMPATIBLE", 422],
+    ["AI_ACCOUNT_ARCHIVED", 422], ["FINFLOW_PROFILE_REQUIRED", 403], ["algo inesperado", 500],
+  ];
+  for (const [mensagem, status] of mapa) equal(core.mapDatabaseError(mensagem).status, status, `erro ${mensagem}`);
+
+  // Garantias do código da função e da migration.
+  const index = read("supabase/functions/muse-ingest/index.ts");
+  assert(index.includes('adminClient().rpc("muse_ingest_transaction"'), "a escrita passa pela função do banco");
+  assert(!/from\("transacoes"\)/.test(index), "nada de DML direto em transacoes");
+  assert(index.includes("MUSE_INGEST_API_KEYS"), "token vem do secret");
+  const config = read("supabase/config.toml");
+  assert(/\[functions\.muse-ingest\]\s*\n(?:#.*\n)*verify_jwt = false/.test(config), "muse-ingest sem verify_jwt (token próprio)");
+  const migration = read("supabase/migrations/20261209120000_ingestao_muse.sql");
+  assert(migration.includes("public.execute_manual_financial_action("), "migration usa a RPC canônica");
+  assert(/REVOKE ALL ON FUNCTION "public"\."muse_ingest_transaction"[^;]*FROM "anon", "authenticated"/.test(migration), "anon e authenticated não chamam");
+  assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_ingest_transaction"[^;]*TO "service_role"/.test(migration), "só o service_role chama");
+  assert(migration.includes("-- Reverter:"), "migration com Reverter");
+
+  fs.rmSync(tempDir, { recursive: true, force: true });
+  console.log("Muse ingest tests passed.");
+})().catch((error) => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+  console.error(error);
+  process.exit(1);
+});

@@ -47,3 +47,8 @@ verify_jwt = false
 [functions.send-system-push]
 # Chamada pelo gatilho do banco (pg_net); o corpo traz so o id do aviso.
 verify_jwt = false
+
+[functions.muse-ingest]
+# Chamada pelo Muse (servidor a servidor). Não usa a sessão do Supabase: o
+# token próprio é conferido pelo hash em MUSE_INGEST_API_KEYS.
+verify_jwt = false

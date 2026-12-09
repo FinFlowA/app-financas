@@ -83,6 +83,7 @@ jobs:
       - run: npm run test:finn-product-guidance
       - run: npm run test:flow-screens
       - run: npm run test:edge-security
+      - run: npm run test:muse-ingest
       - run: npm run test:local-demo
       - name: npm audit (informativo — não bloqueia o merge)
         run: npm audit --audit-level=high || true
