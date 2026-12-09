@@ -6,7 +6,7 @@ Cada conta do FinFlow tem o espaço **Pessoal** e pode ter **empresas**. Cada em
 
 - `public.empresas`: nome, documento (CNPJ/CPF opcional), cor, arquivada. RLS: cada pessoa vê e edita só as próprias.
 - `empresa_id` em `contas`, `categorias`, `cartoes` e `caixinhas`. `null` = Pessoal.
-- Quem pode criar empresas: `private.empresas_liberadas` (lista de acesso até os planos existirem), no máximo 30 por pessoa. `public.empresas_disponiveis()` diz se a pessoa logada está liberada.
+- Quem pode criar empresas: por enquanto, qualquer pessoa logada (`20261210130000_empresas_para_todos.sql`), no máximo 30 por pessoa. A tabela `private.empresas_liberadas` fica guardada, sem uso, para quando os planos restringirem.
 - Gatilhos:
   - recurso só pode ir para empresa da mesma pessoa;
   - conta e objetivo compartilhados com parceiro ficam no Pessoal;
@@ -14,14 +14,6 @@ Cada conta do FinFlow tem o espaço **Pessoal** e pode ter **empresas**. Cada em
   - lançamento usa categoria, objetivo e cartão do mesmo espaço da conta.
 - Transferência entre contas de espaços diferentes (aporte ou retirada) é permitida: aparece nos dois espaços, sem virar receita nem despesa.
 - `public.definir_espaco_do_recurso(tipo, id, empresa_id)`: leva um recurso recém-criado (sem lançamentos) para uma empresa.
-
-Liberar uma conta (SQL Editor, produção):
-
-```sql
-insert into private.empresas_liberadas (user_id)
-select id from auth.users where lower(email) = lower('email@da.conta')
-on conflict do nothing;
-```
 
 ## Site
 
@@ -40,4 +32,4 @@ on conflict do nothing;
 
 - Finn restrito ao espaço aberto (hoje ele vê todos os espaços).
 - Fornecedores e clientes (etapa 2).
-- Limite de empresas por plano.
+- Limite de empresas por plano (hoje: liberado para todos, até 30).

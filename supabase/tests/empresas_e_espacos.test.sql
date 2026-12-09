@@ -14,22 +14,20 @@ insert into auth.users (id, email, raw_user_meta_data, created_at) values
    '{"termos_versao":"2026-08-08-offline-seguranca-ia","data_nascimento":"1990-01-01","termos_aceitos_em":"2026-09-01T00:00:00Z"}'::jsonb, now());
 insert into public.billing_settings (id) select true where not exists (select 1 from public.billing_settings);
 
--- Sem liberação, não cria empresa.
+-- Liberado para todos (20261210130000): qualquer usuário logado cria empresa.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000d2","role":"authenticated"}', true);
-select is(public.empresas_disponiveis(), false, 'Usuário não liberado não vê o recurso');
-select throws_ok(
-  $$insert into public.empresas (nome) values ('Não pode')$$,
-  'P0001', 'FINFLOW_EMPRESAS_NAO_LIBERADAS',
-  'Usuário não liberado não cria empresa'
+select is(public.empresas_disponiveis(), true, 'Qualquer usuário logado vê o recurso');
+select lives_ok(
+  $insert into public.empresas (nome) values ('Outra pessoa')$,
+  'Qualquer usuário logado cria empresa'
 );
 
 reset role;
-insert into private.empresas_liberadas (user_id) values ('f0000000-0000-4000-8000-0000000000d1');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
-select is(public.empresas_disponiveis(), true, 'Usuário liberado vê o recurso');
+select is(public.empresas_disponiveis(), true, 'Dono da loja vê o recurso');
 insert into public.empresas (nome, documento) values ('  Loja Exemplo  ', '12.345.678/0001-90');
 select is((select nome from public.empresas where user_id = 'f0000000-0000-4000-8000-0000000000d1'), 'Loja Exemplo', 'Empresa criada, nome sem espaços nas pontas');
 
@@ -52,7 +50,7 @@ select lives_ok(
 
 -- Outra pessoa não usa a empresa (RLS esconde, e a função recusa).
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000d2","role":"authenticated"}', true);
-select is((select count(*)::integer from public.empresas), 0, 'Outra pessoa não vê a empresa');
+select is((select count(*)::integer from public.empresas where nome = 'Loja Exemplo'), 0, 'Outra pessoa não vê a empresa');
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000d1","role":"authenticated"}', true);
 
 -- Lançamento: categoria de outro espaço é recusada; do mesmo espaço passa.

@@ -122,7 +122,7 @@ Handoffs datados são históricos. Em caso de divergência, prevalecem o código
 ### Controle empresarial (empresas) — 09/12/2026
 
 - Espaços separados: Pessoal e empresas, cada uma com contas, categorias, cartões e objetivos próprios; seletor no site (menu lateral) e no app (topo do Início); cadastro em /empresas. Transferências entre espaços aparecem nos dois lados.
-- Por enquanto só contas liberadas em `private.empresas_liberadas` criam empresas. Detalhes em [docs/EMPRESAS.md](docs/EMPRESAS.md).
+- Por enquanto liberado para todos os usuários (até 30 empresas cada). Detalhes em [docs/EMPRESAS.md](docs/EMPRESAS.md).
 
 ### Requisitos
 
