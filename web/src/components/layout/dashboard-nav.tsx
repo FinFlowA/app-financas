@@ -17,8 +17,8 @@ export const NAV_ITEMS = [
   { href: "/relatorios", label: "Fluxo de caixa", shortLabel: "Fluxo", icon: "flow" },
   { href: "/exportar", label: "Relatórios", icon: "reports" },
   { href: "/orcamentos", label: "Orçamentos", icon: "quote" },
-  { href: "/contatos", label: "Clientes e fornecedores", shortLabel: "Contatos", icon: "contacts" },
-  { href: "/empresas", label: "Empresas", icon: "company" },
+  // Só com uma empresa aberta. Empresas se gerenciam pelo seletor de espaço.
+  { href: "/contatos", label: "Clientes e fornecedores", shortLabel: "Contatos", icon: "contacts", empresa: true },
   { href: "/calendario", label: "Calendário", icon: "calendar" },
   { href: "/assistente", label: "Finn", shortLabel: "Finn", icon: "ai" },
   // Planos temporariamente fora do ar (subiu antes da hora); reative removendo
@@ -31,7 +31,13 @@ export const NAV_ITEMS = [
   shortLabel?: string;
   icon: IconName;
   exact?: boolean;
+  empresa?: boolean;
 }>;
+
+/** Itens do menu para o espaço aberto: os de empresa só aparecem numa empresa. */
+function itensDoEspaco(empresaAberta: boolean) {
+  return NAV_ITEMS.filter((item) => empresaAberta || !("empresa" in item && item.empresa));
+}
 
 export function NavIcon({ name, className = "" }: { name: IconName; className?: string }) {
   const common = {
@@ -76,12 +82,13 @@ function isActive(pathname: string, item: (typeof NAV_ITEMS)[number]) {
   return "exact" in item && item.exact ? pathname === item.href : pathname.startsWith(item.href);
 }
 
-export default function DashboardNav() {
+export default function DashboardNav({ empresaAberta = false }: { empresaAberta?: boolean }) {
   const pathname = usePathname();
+  const itens = itensDoEspaco(empresaAberta);
 
   return (
     <nav className="ff-sidebar-nav" aria-label="Navegação principal">
-      {NAV_ITEMS.map((item) => {
+      {itens.map((item) => {
         const active = isActive(pathname, item);
         return (
           <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className="ff-sidebar-link ff-focus" data-active={active || undefined}>
@@ -94,16 +101,17 @@ export default function DashboardNav() {
   );
 }
 
-export function MobileDashboardNav() {
+export function MobileDashboardNav({ empresaAberta = false }: { empresaAberta?: boolean }) {
   const pathname = usePathname();
+  const itens = itensDoEspaco(empresaAberta);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuPanelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const primaryRouteSet: ReadonlySet<string> = new Set(["/", "/transacoes", "/objetivos", "/relatorios"]);
-  const primaryItems = NAV_ITEMS.filter((item) => primaryRouteSet.has(item.href));
+  const primaryItems = itens.filter((item) => primaryRouteSet.has(item.href));
   const primaryHrefs: ReadonlySet<string> = new Set(primaryItems.map((item) => item.href));
-  const drawerActive = NAV_ITEMS.some((item) => !primaryHrefs.has(item.href) && pathname.startsWith(item.href));
+  const drawerActive = itens.some((item) => !primaryHrefs.has(item.href) && pathname.startsWith(item.href));
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -173,7 +181,7 @@ export function MobileDashboardNav() {
               <button ref={closeButtonRef} type="button" onClick={() => setMenuOpen(false)} className="ff-icon-button ff-focus" aria-label="Fechar menu"><NavIcon name="close" /></button>
             </header>
             <div className="ff-mobile-menu__grid">
-              {NAV_ITEMS.filter((item) => !primaryHrefs.has(item.href)).map((item) => {
+              {itens.filter((item) => !primaryHrefs.has(item.href)).map((item) => {
                 const active = pathname.startsWith(item.href);
                 return <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className="ff-mobile-menu__link ff-focus" data-active={active || undefined}><NavIcon name={item.icon} /><span>{item.label}</span></Link>;
               })}
