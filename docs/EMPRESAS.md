@@ -19,7 +19,8 @@ Cada conta do FinFlow tem o espaço **Pessoal** e pode ter **empresas**. Cada em
 
 - Espaço aberto no cookie `finflow_espaco` (`web/src/lib/espaco-servidor.ts`, `espacoAtual()`); empresa inválida ou arquivada volta ao Pessoal.
 - Consultas de contas, categorias, cartões e objetivos passam por `noEspacoDaConsulta`; transações por `filtroTransacoesDoUsuario` (contas do espaço e transferências que chegam nelas); itens de fatura por `cartoesDoEspaco()`.
-- Seletor no menu lateral e no topo do celular; cadastro em `/empresas`.
+- Seletor no menu lateral e no topo do celular, com as empresas e a opção "Gerenciar empresas…" (abre `/empresas`; sem empresas, "Adicionar empresa…"). Empresas não tem item próprio no menu.
+- "Clientes e fornecedores" só aparece no menu com uma empresa aberta.
 - Recurso criado com uma empresa aberta vai para ela (`levarParaEspacoAtual`).
 
 ## App

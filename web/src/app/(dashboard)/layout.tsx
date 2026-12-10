@@ -69,7 +69,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
         <SpaceSwitcher atual={espacoValor} empresas={espacos.empresas} disponivel={espacos.disponivel} />
 
-        <DashboardNav />
+        <DashboardNav empresaAberta={espacoValor !== "pessoal"} />
 
         <div className="ff-sidebar__footer">
           <FloatingCalculator />
@@ -89,7 +89,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </header>
         <main id="conteudo-principal" className="ff-main-shell"><RouteFrame>{children}</RouteFrame></main>
       </div>
-      <MobileDashboardNav />
+      <MobileDashboardNav empresaAberta={espacoValor !== "pessoal"} />
       <ContextualHelp />
       <ProfileAndTutorial missingBirth={missingBirth} missingTerms={missingTerms} tutorialPending={tutorialPending} />
       {typeof data?.claims.sub === "string" && <CategoryBootstrap userId={data.claims.sub} initialized={categoriesInitialized} />}
