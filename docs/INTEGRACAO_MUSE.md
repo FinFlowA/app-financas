@@ -1,6 +1,6 @@
 # Integração com o Muse
 
-O Muse (assistente pessoal externo) cria **receitas e despesas únicas** no FinFlow, já confirmadas pelo dono da conta. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
+O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
 
 **O FinFlow não é conectado ao Nubank, a nenhum banco nem a agregador bancário por aqui.** Nenhuma credencial bancária passa por esta integração.
 
@@ -104,6 +104,67 @@ Sucesso: `201` (criado) ou `200` (repetição idempotente).
 
 As respostas nunca trazem detalhes internos do banco.
 
+## Exclusão
+
+Mesmo endpoint e mesmo token, com `"acao": "excluir"`. Sem `acao` (ou com `"acao": "criar"`), o pedido é de criação, no formato acima.
+
+```json
+{
+  "acao": "excluir",
+  "idempotency_key": "muse-2026-12-10-excluir-9120",
+  "transacao_id": 9120,
+  "confirmado_pelo_usuario": true
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `acao` | `"excluir"`. |
+| `idempotency_key` | Mesmas regras da criação. Use uma chave **nova**, diferente da que criou o lançamento. |
+| `transacao_id` | **Número** inteiro (o `transacao_id` devolvido na criação). |
+| `origem` | Opcional; se vier, `"muse"`. |
+| `confirmado_pelo_usuario` | Precisa ser `true`. Sem isso, nada é excluído. |
+
+Qualquer outro campo recusa o pedido (`MUSE_UNKNOWN_FIELD`).
+
+A exclusão passa pela função de banco `public.muse_delete_transaction` (só o `service_role`), que age como o dono do token e chama a RPC canônica `execute_manual_financial_action('delete_transaction')` com alcance `one`, a mesma do botão Excluir do site. A marcação de origem em `ai_transaction_origins` sai junto com o lançamento (`ON DELETE CASCADE`); a auditoria fica em `ai_action_audit` (`action_type = 'muse_delete_transaction'`), com uma cópia do que foi excluído (tipo, valor, status, descrição, datas, conta, categoria e origem).
+
+Migration: `supabase/migrations/20261213120000_muse_excluir_lancamento.sql`.
+
+**O que o Muse pode excluir:** receita ou despesa **única** do dono do token (ou de conta compartilhada com ele por parceria válida), **pendente ou concluída** (o site também permite excluir um concluído, um por vez). Não precisa ter sido criada pelo Muse.
+
+**O que fica de fora (422 `MUSE_DELETE_NOT_SUPPORTED`):** transferências, movimentos de objetivo, pagamentos de fatura (só por estorno, na tela do cartão), parcelas e fixas (série nova ou antiga), lançamentos sem categoria. Esses continuam no app e no site.
+
+Resposta de sucesso, `200`:
+
+```json
+{ "ok": true, "transacao_id": 9120, "recibo_id": "uuid", "status": "excluida", "replay": false }
+```
+
+Repetir o mesmo pedido (mesma chave e mesmo `transacao_id`) devolve `200` com `"replay": true`, mesmo com o lançamento já excluído. A mesma chave com outro `transacao_id` (ou a chave de uma criação) é `409 MUSE_IDEMPOTENCY_CONFLICT`.
+
+| Status | `error` | Quando |
+|---|---|---|
+| 401 | `MUSE_INVALID_TOKEN` | Token ausente, inválido ou revogado. |
+| 403 | `MUSE_CONFIRMATION_REQUIRED` | `confirmado_pelo_usuario` diferente de `true`. |
+| 403 | `MUSE_TRANSACTION_NOT_ALLOWED` | O lançamento é de outra pessoa (e não está numa conta compartilhada com você). |
+| 404 | `MUSE_TRANSACTION_NOT_FOUND` | Não existe lançamento com esse id. |
+| 409 | `MUSE_IDEMPOTENCY_CONFLICT` | Mesma chave com outro pedido. |
+| 422 | `MUSE_DELETE_NOT_SUPPORTED` | Tipo de lançamento que o Muse não exclui (lista acima). |
+| 422 | `MUSE_INVALID_ACTION`, `MUSE_INVALID_TRANSACTION_ID`, `MUSE_INVALID_IDEMPOTENCY_KEY`, `MUSE_UNKNOWN_FIELD` | Campo inválido, ausente ou extra. |
+| 429 | `MUSE_LIMIT_REACHED` | Mais de 180 ações por hora. |
+
+Exemplo, o caso do pedido 5115 (despesa pendente de R$ 140,00 que será substituída por três lançamentos):
+
+```bash
+curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/muse-ingest" \
+  -H "Authorization: Bearer <TOKEN_MUSE>" \
+  -H "Content-Type: application/json" \
+  -d '{"acao":"excluir","idempotency_key":"muse-2026-12-10-excluir-9120","transacao_id":9120,"confirmado_pelo_usuario":true}'
+```
+
+Só depois da resposta `"status": "excluida"` o Muse cria os lançamentos corretos, cada um com a sua chave.
+
 ## Teste com curl
 
 ```bash
@@ -117,7 +178,7 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar:
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão segue a mesma ordem, com a migration `20261213120000_muse_excluir_lancamento.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch.
 2. Aplicar a migration em produção:
@@ -130,5 +191,6 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar:
 
 ## Testes
 
-- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload, token por hash, chave de idempotência, payload da RPC e tradução dos erros.
+- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação e de exclusão, token por hash, chave de idempotência, payload da RPC e tradução dos erros.
+- `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
 - `supabase/tests/ingestao_muse.test.sql` (pgTAP, no CI): só o `service_role` chama; receita incerta e despesa paga; origem e auditoria; replay sem duplicar; conflito de chave (valor e incerto); conta de outra pessoa; categoria incompatível; fixa recusada.
