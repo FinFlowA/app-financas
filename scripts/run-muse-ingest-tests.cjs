@@ -68,6 +68,30 @@ const base = {
   recusa({ idempotency_key: "curta" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", "chave curta");
   recusa({ incerta: true }, 422, "MUSE_UNCERTAIN_REQUIRES_PENDING", "incerto já realizado");
   recusa({ user_id: userId }, 422, "MUSE_UNKNOWN_FIELD", "campo extra (ex.: user_id)");
+  recusa({ transacao_id: 9120 }, 422, "MUSE_UNKNOWN_FIELD", "criação não aceita transacao_id");
+  assert(core.validateMusePayload({ ...base, acao: "criar" }).ok, "acao criar explícita também passa");
+
+  // Ação: sem "acao" é criação; só criar e excluir existem.
+  equal(core.museAction(base), "criar", "sem acao é criação");
+  equal(core.museAction({ acao: "excluir" }), "excluir", "acao excluir");
+  equal(core.museAction({ acao: "editar" }), null, "acao desconhecida");
+
+  // Exclusão (o caso do pedido 5115).
+  const exclusao = { acao: "excluir", idempotency_key: "muse-2026-12-10-excluir-9120", transacao_id: 9120, confirmado_pelo_usuario: true };
+  equal(core.validateMuseDeletion(exclusao), { ok: true, value: { idempotencyKey: "muse-2026-12-10-excluir-9120", transacaoId: 9120 } }, "exclusão válida");
+  assert(core.validateMuseDeletion({ ...exclusao, origem: "muse" }).ok, "origem muse opcional na exclusão");
+  const recusaExclusao = (patch, status, code, label) => {
+    const result = core.validateMuseDeletion({ ...exclusao, ...patch });
+    assert(!result.ok && result.status === status && result.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(result)}`);
+  };
+  recusaExclusao({ confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "exclusão sem confirmação");
+  recusaExclusao({ confirmado_pelo_usuario: undefined }, 403, "MUSE_CONFIRMATION_REQUIRED", "exclusão sem o campo de confirmação");
+  recusaExclusao({ transacao_id: "9120" }, 422, "MUSE_INVALID_TRANSACTION_ID", "id como texto");
+  recusaExclusao({ transacao_id: 0 }, 422, "MUSE_INVALID_TRANSACTION_ID", "id zero");
+  recusaExclusao({ transacao_id: 1.5 }, 422, "MUSE_INVALID_TRANSACTION_ID", "id fracionado");
+  recusaExclusao({ idempotency_key: "x" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", "chave curta na exclusão");
+  recusaExclusao({ valor_centavos: 100 }, 422, "MUSE_UNKNOWN_FIELD", "campo de criação na exclusão");
+  recusaExclusao({ origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", "origem diferente na exclusão");
 
   // Token: só o hash fica no secret; token errado, curto ou de outro formato não passa.
   const token = crypto.randomBytes(32).toString("base64url");
@@ -91,6 +115,8 @@ const base = {
     ["OFFLINE_IDEMPOTENCY_CONFLICT", 409], ["OFFLINE_RATE_LIMITED", 429], ["FINFLOW_TETO_SEGURANCA:transacoes:diario:500", 429],
     ["plan limit reached", 429], ["AI_ACCOUNT_NOT_FOUND", 403], ["AI_CATEGORY_NOT_FOUND_OR_INCOMPATIBLE", 422],
     ["AI_ACCOUNT_ARCHIVED", 422], ["FINFLOW_PROFILE_REQUIRED", 403], ["algo inesperado", 500],
+    ["MUSE_TRANSACTION_NOT_FOUND", 404], ["AI_TRANSACTION_NOT_FOUND", 404], ["MUSE_TRANSACTION_NOT_ALLOWED", 403],
+    ["MUSE_DELETE_NOT_SUPPORTED", 422], ["AI_USE_INVOICE_REVERSAL", 422],
   ];
   for (const [mensagem, status] of mapa) equal(core.mapDatabaseError(mensagem).status, status, `erro ${mensagem}`);
 
@@ -106,6 +132,14 @@ const base = {
   assert(/REVOKE ALL ON FUNCTION "public"\."muse_ingest_transaction"[^;]*FROM "anon", "authenticated"/.test(migration), "anon e authenticated não chamam");
   assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_ingest_transaction"[^;]*TO "service_role"/.test(migration), "só o service_role chama");
   assert(migration.includes("-- Reverter:"), "migration com Reverter");
+  assert(index.includes('adminClient().rpc("muse_delete_transaction"'), "a exclusão passa pela função do banco");
+  assert(!/\.delete\(/.test(index), "nada de delete direto na função");
+  const exclusaoSql = read("supabase/migrations/20261213120000_muse_excluir_lancamento.sql");
+  assert(/public\.execute_manual_financial_action\(\s*'delete_transaction'/.test(exclusaoSql), "exclusão usa a RPC canônica delete_transaction");
+  assert(!/delete from public\.transacoes/i.test(exclusaoSql), "nada de DML direto de exclusão na migration");
+  assert(/REVOKE ALL ON FUNCTION "public"\."muse_delete_transaction"[^;]*FROM "anon", "authenticated"/.test(exclusaoSql), "anon e authenticated não chamam a exclusão");
+  assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_delete_transaction"[^;]*TO "service_role"/.test(exclusaoSql), "só o service_role chama a exclusão");
+  assert(exclusaoSql.includes("-- Reverter:"), "migration da exclusão com Reverter");
 
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("Muse ingest tests passed.");

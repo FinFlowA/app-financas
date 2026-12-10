@@ -1,8 +1,9 @@
 // Regras puras da ingestão do Muse (sem Deno nem rede), testadas em
 // scripts/run-muse-ingest-tests.cjs.
 //
-// O Muse só cria receita ou despesa ÚNICA, já confirmada pelo dono da conta.
-// Transferências, objetivos, parcelas, fixas e faturas não entram por aqui.
+// O Muse cria ou exclui receita ou despesa ÚNICA, sempre com confirmação do
+// dono da conta. Transferências, objetivos, parcelas, fixas e faturas não
+// entram por aqui. Sem "acao", o pedido é de criação (formato original).
 
 export type MuseTransaction = {
   idempotencyKey: string;
@@ -19,8 +20,9 @@ export type MuseTransaction = {
 export type MuseFailure = { ok: false; status: number; code: string };
 export type MuseValidation = { ok: true; value: MuseTransaction } | MuseFailure;
 
-/** Únicos campos aceitos no corpo. Qualquer outro recusa o pedido. */
-export const MUSE_FIELDS = [
+/** Campos aceitos na criação. Qualquer outro recusa o pedido. */
+export const MUSE_CREATE_FIELDS = [
+  "acao",
   "idempotency_key",
   "tipo",
   "valor_centavos",
@@ -33,6 +35,23 @@ export const MUSE_FIELDS = [
   "origem",
   "confirmado_pelo_usuario",
 ] as const;
+
+/** Campos aceitos na exclusão. */
+export const MUSE_DELETE_FIELDS = ["acao", "idempotency_key", "transacao_id", "origem", "confirmado_pelo_usuario"] as const;
+
+/** Todos os campos que o leitor do corpo deixa passar; cada ação confere os seus. */
+export const MUSE_FIELDS = [...new Set([...MUSE_CREATE_FIELDS, ...MUSE_DELETE_FIELDS])];
+
+export type MuseAction = "criar" | "excluir";
+
+/** Ação do pedido: "criar" (padrão, quando não vem) ou "excluir". */
+export function museAction(body: Record<string, unknown>): MuseAction | null {
+  const acao = body.acao ?? "criar";
+  return acao === "criar" || acao === "excluir" ? acao : null;
+}
+
+export type MuseDeletion = { idempotencyKey: string; transacaoId: number };
+export type MuseDeleteValidation = { ok: true; value: MuseDeletion } | MuseFailure;
 
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,7 +72,7 @@ function positiveId(value: unknown): number | null {
 
 /** Valida o corpo inteiro antes de qualquer escrita. */
 export function validateMusePayload(body: Record<string, unknown>): MuseValidation {
-  const extra = Object.keys(body).filter((key) => !(MUSE_FIELDS as readonly string[]).includes(key));
+  const extra = Object.keys(body).filter((key) => !(MUSE_CREATE_FIELDS as readonly string[]).includes(key));
   if (extra.length) return fail(422, "MUSE_UNKNOWN_FIELD");
   // Sem confirmação explícita do dono, nada é criado.
   if (body.confirmado_pelo_usuario !== true) return fail(403, "MUSE_CONFIRMATION_REQUIRED");
@@ -92,6 +111,22 @@ export function validateMusePayload(body: Record<string, unknown>): MuseValidati
       incerta,
     },
   };
+}
+
+/** Valida o pedido de exclusão antes de qualquer escrita. */
+export function validateMuseDeletion(body: Record<string, unknown>): MuseDeleteValidation {
+  const extra = Object.keys(body).filter((key) => !(MUSE_DELETE_FIELDS as readonly string[]).includes(key));
+  if (extra.length) return fail(422, "MUSE_UNKNOWN_FIELD");
+  if (body.acao !== "excluir") return fail(422, "MUSE_INVALID_ACTION");
+  // Sem confirmação explícita do dono, nada é excluído.
+  if (body.confirmado_pelo_usuario !== true) return fail(403, "MUSE_CONFIRMATION_REQUIRED");
+  if (body.origem !== undefined && body.origem !== "muse") return fail(422, "MUSE_INVALID_ORIGIN");
+  if (typeof body.idempotency_key !== "string" || !IDEMPOTENCY_PATTERN.test(body.idempotency_key)) {
+    return fail(422, "MUSE_INVALID_IDEMPOTENCY_KEY");
+  }
+  const transacaoId = typeof body.transacao_id === "number" && Number.isSafeInteger(body.transacao_id) && body.transacao_id > 0 ? body.transacao_id : null;
+  if (!transacaoId) return fail(422, "MUSE_INVALID_TRANSACTION_ID");
+  return { ok: true, value: { idempotencyKey: body.idempotency_key, transacaoId } };
 }
 
 /** Payload da RPC canônica `create_transaction` (o mesmo formato do site). */
@@ -169,6 +204,11 @@ export async function idempotencyUuid(userId: string, key: string): Promise<stri
 export function mapDatabaseError(message: string): MuseFailure {
   const text = message ?? "";
   if (/OFFLINE_IDEMPOTENCY_CONFLICT|AI_IDEMPOTENCY_CONFLICT/.test(text)) return fail(409, "MUSE_IDEMPOTENCY_CONFLICT");
+  if (/MUSE_TRANSACTION_NOT_FOUND|AI_TRANSACTION_NOT_FOUND/.test(text)) return fail(404, "MUSE_TRANSACTION_NOT_FOUND");
+  if (/MUSE_TRANSACTION_NOT_ALLOWED/.test(text)) return fail(403, "MUSE_TRANSACTION_NOT_ALLOWED");
+  if (/MUSE_DELETE_NOT_SUPPORTED|AI_USE_INVOICE_REVERSAL|AI_COMPLETED_SERIES_ITEM_IS_INDIVIDUAL|AI_CATEGORY_REQUIRED|AI_LEGACY_GOAL_TYPE_MISMATCH/.test(text)) {
+    return fail(422, "MUSE_DELETE_NOT_SUPPORTED");
+  }
   if (/FINFLOW_TETO_SEGURANCA|OFFLINE_RATE_LIMITED|AI_SAFETY_LIMIT_REACHED|AI_PLAN_RESOURCE_LIMIT|AI_DAILY_QUOTA_EXCEEDED|plan limit reached/i.test(text)) {
     return fail(429, "MUSE_LIMIT_REACHED");
   }
