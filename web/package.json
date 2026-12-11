@@ -10,28 +10,28 @@
     "test": "vitest run --pool=vmThreads --maxWorkers=1 --no-file-parallelism"
   },
   "dependencies": {
-    "@fontsource/material-icons": "^5.3.0",
-    "@paddle/paddle-js": "^1.6.5",
-    "@paddle/paddle-node-sdk": "^3.10.0",
+    "@fontsource/material-icons": "^5.3.1",
+    "@paddle/paddle-js": "^1.6.6",
+    "@paddle/paddle-node-sdk": "^3.13.0",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.117.3",
+    "@supabase/supabase-js": "^2.120.0",
     "jspdf": "^4.2.1",
-    "jspdf-autotable": "^5.0.8",
-    "next": "16.4.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "write-excel-file": "^4.1.1"
+    "jspdf-autotable": "^5.0.9",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "write-excel-file": "^4.1.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
-    "eslint-plugin-security": "^4.2.0",
+    "eslint-config-next": "16.5.1",
+    "eslint-plugin-security": "^4.2.1",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }
