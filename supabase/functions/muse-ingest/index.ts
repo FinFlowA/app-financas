@@ -1,14 +1,16 @@
 // POST /functions/v1/muse-ingest — o Muse cria (ou, com "acao": "excluir",
-// exclui) receitas e despesas únicas confirmadas pelo dono da conta. Autenticação: `Authorization: Bearer <token>`,
+// exclui) receitas e despesas únicas e, com "acao": "criar_fatura_item", lança
+// compra única no cartão. Tudo confirmado pelo dono da conta. Autenticação: `Authorization: Bearer <token>`,
 // conferido pelo hash em MUSE_INGEST_API_KEYS (nunca o token em si). A escrita
-// passa por muse_ingest_transaction / muse_delete_transaction, que chamam a
-// RPC canônica do site (create_transaction / delete_transaction).
+// passa por muse_ingest_transaction / muse_delete_transaction /
+// muse_create_invoice_item, que chamam a RPC canônica do site
+// (create_transaction / delete_transaction / create_card_purchase).
 // Detalhes em docs/INTEGRACAO_MUSE.md.
 import { HttpRequestError, json, readJsonRequest } from "../_shared/http.ts";
 import { adminClient } from "../_shared/supabase.ts";
 import {
   idempotencyUuid, mapDatabaseError, museAction, MUSE_FIELDS, parseMuseKeys, rpcPayload, userForToken,
-  validateMuseDeletion, validateMusePayload,
+  validateMuseDeletion, validateMuseInvoiceItem, validateMusePayload,
 } from "./core.ts";
 
 const MAX_BYTES = 4_096;
@@ -65,6 +67,39 @@ Deno.serve(async (req) => {
       status: "excluida",
       replay: result.replayed === true,
     }, 200);
+  }
+
+  if (acao === "criar_fatura_item") {
+    const item = validateMuseInvoiceItem(body);
+    if (!item.ok) return json({ ok: false, error: item.code }, item.status);
+    const { data, error } = await adminClient().rpc("muse_create_invoice_item", {
+      p_user_id: userId,
+      p_card_id: item.value.cartaoId,
+      p_category_id: item.value.categoriaId,
+      p_description: item.value.descricao,
+      p_value_cents: item.value.valorCentavos,
+      p_purchase_date: item.value.dataCompra,
+      p_idempotency_key: await idempotencyUuid(userId, item.value.idempotencyKey),
+    });
+    if (error) {
+      const failure = mapDatabaseError(error.message);
+      if (failure.status >= 500) console.error("[muse-ingest] falha inesperada", { code: error.code ?? "unknown" });
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const result = (data ?? {}) as Record<string, unknown>;
+    if (result.ok !== true) {
+      const failure = mapDatabaseError(String(result.error_code ?? ""));
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const replay = result.replayed === true;
+    return json({
+      ok: true,
+      fatura_item_id: result.fatura_item_id,
+      recibo_id: result.receipt_id,
+      mes_fatura: result.mes_fatura,
+      valor_centavos: result.valor_centavos,
+      replay,
+    }, replay ? 200 : 201);
   }
 
   const validation = validateMusePayload(body);

@@ -93,6 +93,38 @@ const base = {
   recusaExclusao({ valor_centavos: 100 }, 422, "MUSE_UNKNOWN_FIELD", "campo de criação na exclusão");
   recusaExclusao({ origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", "origem diferente na exclusão");
 
+  // Item de fatura (compra única no cartão).
+  const item = {
+    acao: "criar_fatura_item", idempotency_key: "muse-2026-12-14-claude-fatura", descricao: "Claude", valor_centavos: 11000,
+    data_compra: "2026-12-14", cartao_id: 4, categoria_id: 106, origem: "muse", confirmado_pelo_usuario: true,
+  };
+  const hoje = "2026-12-14";
+  equal(core.museAction(item), "criar_fatura_item", "acao criar_fatura_item");
+  assert(Object.keys(item).every((campo) => core.MUSE_FIELDS.includes(campo)), "o leitor do corpo deixa passar os campos do item");
+  equal(core.validateMuseInvoiceItem(item, hoje), { ok: true, value: {
+    idempotencyKey: "muse-2026-12-14-claude-fatura", descricao: "Claude", valorCentavos: 11000, dataCompra: "2026-12-14", cartaoId: 4, categoriaId: 106,
+  } }, "item válido");
+  const recusaItem = (patch, status, code, label) => {
+    const result = core.validateMuseInvoiceItem({ ...item, ...patch }, hoje);
+    assert(!result.ok && result.status === status && result.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(result)}`);
+  };
+  recusaItem({ confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "item sem confirmação");
+  recusaItem({ confirmado_pelo_usuario: undefined }, 403, "MUSE_CONFIRMATION_REQUIRED", "item sem o campo de confirmação");
+  recusaItem({ data_compra: "2026-12-15" }, 422, "MUSE_FUTURE_PURCHASE_DATE", "compra futura");
+  recusaItem({ data_compra: "2026-02-30" }, 422, "MUSE_INVALID_PURCHASE_DATE", "data impossível no item");
+  recusaItem({ mes_fatura: "2026-12" }, 422, "MUSE_UNKNOWN_FIELD", "mes_fatura não vem do cliente");
+  recusaItem({ parcelas: 3 }, 422, "MUSE_UNKNOWN_FIELD", "parcelado não entra");
+  recusaItem({ conta_id: 1 }, 422, "MUSE_UNKNOWN_FIELD", "campo de lançamento no item");
+  recusaItem({ valor_centavos: 110.5 }, 422, "MUSE_INVALID_VALUE", "centavos fracionados");
+  recusaItem({ valor_centavos: 0 }, 422, "MUSE_INVALID_VALUE", "item com valor zero");
+  recusaItem({ cartao_id: 0 }, 422, "MUSE_INVALID_CARD", "cartão inválido");
+  recusaItem({ categoria_id: "x" }, 422, "MUSE_INVALID_CATEGORY", "categoria inválida no item");
+  recusaItem({ descricao: "x".repeat(101) }, 422, "MUSE_INVALID_DESCRIPTION", "descrição acima do limite da RPC");
+  recusaItem({ descricao: "Claude [x]" }, 422, "MUSE_INVALID_DESCRIPTION", "marcador na descrição do item");
+  recusaItem({ origem: undefined }, 422, "MUSE_INVALID_ORIGIN", "item sem origem");
+  recusa({ cartao_id: 4 }, 422, "MUSE_UNKNOWN_FIELD", "lançamento não aceita cartao_id");
+  equal(core.todayInBrazil(new Date("2026-12-15T01:00:00Z")), "2026-12-14", "hoje é o dia de Brasília");
+
   // Token: só o hash fica no secret; token errado, curto ou de outro formato não passa.
   const token = crypto.randomBytes(32).toString("base64url");
   const hash = crypto.createHash("sha256").update(token).digest("hex");
@@ -117,6 +149,8 @@ const base = {
     ["AI_ACCOUNT_ARCHIVED", 422], ["FINFLOW_PROFILE_REQUIRED", 403], ["algo inesperado", 500],
     ["MUSE_TRANSACTION_NOT_FOUND", 404], ["AI_TRANSACTION_NOT_FOUND", 404], ["MUSE_TRANSACTION_NOT_ALLOWED", 403],
     ["MUSE_DELETE_NOT_SUPPORTED", 422], ["AI_USE_INVOICE_REVERSAL", 422],
+    ["AI_CARD_NOT_FOUND", 403], ["AI_CARD_LIMIT_EXCEEDED", 422], ["AI_INVOICE_CLOSED", 422],
+    ["MUSE_FUTURE_PURCHASE_DATE", 422], ["FINFLOW_ESPACO_DIFERENTE", 422],
   ];
   for (const [mensagem, status] of mapa) equal(core.mapDatabaseError(mensagem).status, status, `erro ${mensagem}`);
 
@@ -140,6 +174,15 @@ const base = {
   assert(/REVOKE ALL ON FUNCTION "public"\."muse_delete_transaction"[^;]*FROM "anon", "authenticated"/.test(exclusaoSql), "anon e authenticated não chamam a exclusão");
   assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_delete_transaction"[^;]*TO "service_role"/.test(exclusaoSql), "só o service_role chama a exclusão");
   assert(exclusaoSql.includes("-- Reverter:"), "migration da exclusão com Reverter");
+
+  assert(index.includes('adminClient().rpc("muse_create_invoice_item"'), "o item de fatura passa pela função do banco");
+  assert(!/from\("fatura_itens"\)/.test(index), "nada de DML direto em fatura_itens");
+  const itemSql = read("supabase/migrations/20261214120000_muse_item_de_fatura.sql");
+  assert(/public\.execute_manual_financial_action\(\s*'create_card_purchase'/.test(itemSql), "item usa a RPC canônica create_card_purchase");
+  assert(!/(insert into|update|delete from) public\.fatura_itens/i.test(itemSql), "nada de DML direto em fatura_itens na migration");
+  assert(/REVOKE ALL ON FUNCTION "public"\."muse_create_invoice_item"[^;]*FROM "anon", "authenticated"/.test(itemSql), "anon e authenticated não chamam a criação de item");
+  assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_create_invoice_item"[^;]*TO "service_role"/.test(itemSql), "só o service_role cria item");
+  assert(itemSql.includes("-- Reverter:"), "migration do item com Reverter");
 
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("Muse ingest tests passed.");
