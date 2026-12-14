@@ -1,9 +1,10 @@
 // Regras puras da ingestão do Muse (sem Deno nem rede), testadas em
 // scripts/run-muse-ingest-tests.cjs.
 //
-// O Muse cria ou exclui receita ou despesa ÚNICA, sempre com confirmação do
-// dono da conta. Transferências, objetivos, parcelas, fixas e faturas não
-// entram por aqui. Sem "acao", o pedido é de criação (formato original).
+// O Muse cria ou exclui receita ou despesa ÚNICA e lança compra ÚNICA no
+// cartão, sempre com confirmação do dono da conta. Transferências, objetivos,
+// parcelas, fixas e pagamento de fatura não entram por aqui. Sem "acao", o
+// pedido é de criação de lançamento (formato original).
 
 export type MuseTransaction = {
   idempotencyKey: string;
@@ -39,19 +40,42 @@ export const MUSE_CREATE_FIELDS = [
 /** Campos aceitos na exclusão. */
 export const MUSE_DELETE_FIELDS = ["acao", "idempotency_key", "transacao_id", "origem", "confirmado_pelo_usuario"] as const;
 
+/** Campos aceitos no item de fatura. O mês da fatura é calculado no banco. */
+export const MUSE_INVOICE_ITEM_FIELDS = [
+  "acao",
+  "idempotency_key",
+  "descricao",
+  "valor_centavos",
+  "data_compra",
+  "cartao_id",
+  "categoria_id",
+  "origem",
+  "confirmado_pelo_usuario",
+] as const;
+
 /** Todos os campos que o leitor do corpo deixa passar; cada ação confere os seus. */
-export const MUSE_FIELDS = [...new Set([...MUSE_CREATE_FIELDS, ...MUSE_DELETE_FIELDS])];
+export const MUSE_FIELDS = [...new Set([...MUSE_CREATE_FIELDS, ...MUSE_DELETE_FIELDS, ...MUSE_INVOICE_ITEM_FIELDS])];
 
-export type MuseAction = "criar" | "excluir";
+export type MuseAction = "criar" | "excluir" | "criar_fatura_item";
 
-/** Ação do pedido: "criar" (padrão, quando não vem) ou "excluir". */
+/** Ação do pedido: "criar" (padrão, quando não vem), "excluir" ou "criar_fatura_item". */
 export function museAction(body: Record<string, unknown>): MuseAction | null {
   const acao = body.acao ?? "criar";
-  return acao === "criar" || acao === "excluir" ? acao : null;
+  return acao === "criar" || acao === "excluir" || acao === "criar_fatura_item" ? acao : null;
 }
 
 export type MuseDeletion = { idempotencyKey: string; transacaoId: number };
 export type MuseDeleteValidation = { ok: true; value: MuseDeletion } | MuseFailure;
+
+export type MuseInvoiceItem = {
+  idempotencyKey: string;
+  descricao: string;
+  valorCentavos: number;
+  dataCompra: string;
+  cartaoId: number;
+  categoriaId: number;
+};
+export type MuseInvoiceItemValidation = { ok: true; value: MuseInvoiceItem } | MuseFailure;
 
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -127,6 +151,47 @@ export function validateMuseDeletion(body: Record<string, unknown>): MuseDeleteV
   const transacaoId = typeof body.transacao_id === "number" && Number.isSafeInteger(body.transacao_id) && body.transacao_id > 0 ? body.transacao_id : null;
   if (!transacaoId) return fail(422, "MUSE_INVALID_TRANSACTION_ID");
   return { ok: true, value: { idempotencyKey: body.idempotency_key, transacaoId } };
+}
+
+/** Data de hoje em Brasília (AAAA-MM-DD), a mesma referência do banco. */
+export function todayInBrazil(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Valida a compra única no cartão antes de qualquer escrita. */
+export function validateMuseInvoiceItem(body: Record<string, unknown>, today = todayInBrazil()): MuseInvoiceItemValidation {
+  const extra = Object.keys(body).filter((key) => !(MUSE_INVOICE_ITEM_FIELDS as readonly string[]).includes(key));
+  if (extra.length) return fail(422, "MUSE_UNKNOWN_FIELD");
+  if (body.acao !== "criar_fatura_item") return fail(422, "MUSE_INVALID_ACTION");
+  // Sem confirmação explícita do dono, nada é criado.
+  if (body.confirmado_pelo_usuario !== true) return fail(403, "MUSE_CONFIRMATION_REQUIRED");
+  if (body.origem !== "muse") return fail(422, "MUSE_INVALID_ORIGIN");
+  if (typeof body.idempotency_key !== "string" || !IDEMPOTENCY_PATTERN.test(body.idempotency_key)) {
+    return fail(422, "MUSE_INVALID_IDEMPOTENCY_KEY");
+  }
+  if (!Number.isSafeInteger(body.valor_centavos) || (body.valor_centavos as number) <= 0 || (body.valor_centavos as number) > MAX_CENTS) {
+    return fail(422, "MUSE_INVALID_VALUE");
+  }
+  if (!validDate(body.data_compra)) return fail(422, "MUSE_INVALID_PURCHASE_DATE");
+  if (body.data_compra > today) return fail(422, "MUSE_FUTURE_PURCHASE_DATE");
+  const descricao = typeof body.descricao === "string" ? body.descricao.trim() : "";
+  // 100 é o limite da RPC canônica (e do site) para compra no cartão.
+  if (!descricao || descricao.length > 100 || /[[\]]/.test(descricao)) return fail(422, "MUSE_INVALID_DESCRIPTION");
+  const cartaoId = positiveId(body.cartao_id);
+  const categoriaId = positiveId(body.categoria_id);
+  if (!cartaoId) return fail(422, "MUSE_INVALID_CARD");
+  if (!categoriaId) return fail(422, "MUSE_INVALID_CATEGORY");
+  return {
+    ok: true,
+    value: {
+      idempotencyKey: body.idempotency_key,
+      descricao,
+      valorCentavos: body.valor_centavos as number,
+      dataCompra: body.data_compra,
+      cartaoId,
+      categoriaId,
+    },
+  };
 }
 
 /** Payload da RPC canônica `create_transaction` (o mesmo formato do site). */
@@ -212,6 +277,11 @@ export function mapDatabaseError(message: string): MuseFailure {
   if (/FINFLOW_TETO_SEGURANCA|OFFLINE_RATE_LIMITED|AI_SAFETY_LIMIT_REACHED|AI_PLAN_RESOURCE_LIMIT|AI_DAILY_QUOTA_EXCEEDED|plan limit reached/i.test(text)) {
     return fail(429, "MUSE_LIMIT_REACHED");
   }
+  if (/AI_CARD_NOT_FOUND/.test(text)) return fail(403, "MUSE_CARD_NOT_ALLOWED");
+  if (/AI_CARD_LIMIT_EXCEEDED/.test(text)) return fail(422, "MUSE_CARD_LIMIT_EXCEEDED");
+  if (/AI_INVOICE_CLOSED/.test(text)) return fail(422, "MUSE_INVOICE_CLOSED");
+  if (/MUSE_FUTURE_PURCHASE_DATE/.test(text)) return fail(422, "MUSE_FUTURE_PURCHASE_DATE");
+  if (/FINFLOW_ESPACO_DIFERENTE/.test(text)) return fail(422, "MUSE_SPACE_MISMATCH");
   if (/AI_ACCOUNT_NOT_FOUND|FINFLOW_TRANSACTION_ACCOUNT_INVALID|AI_PARTNERSHIP_NOT_FOUND/.test(text)) return fail(403, "MUSE_ACCOUNT_NOT_ALLOWED");
   if (/AI_CATEGORY_NOT_FOUND_OR_INCOMPATIBLE|AI_CATEGORY_NOT_FOUND|FINFLOW_TRANSACTION_CATEGORY_INVALID/.test(text)) return fail(422, "MUSE_CATEGORY_NOT_ALLOWED");
   if (/AI_ACCOUNT_ARCHIVED|AI_ACCOUNT_NOT_ACTIVE|FINFLOW_RESOURCE_ARCHIVED/.test(text)) return fail(422, "MUSE_ACCOUNT_ARCHIVED");

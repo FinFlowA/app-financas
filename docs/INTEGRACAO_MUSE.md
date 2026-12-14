@@ -1,10 +1,10 @@
 # Integração com o Muse
 
-O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
+O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas** e lança **compras únicas no cartão** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
 
 **O FinFlow não é conectado ao Nubank, a nenhum banco nem a agregador bancário por aqui.** Nenhuma credencial bancária passa por esta integração.
 
-Transferências, objetivos, parcelas, fixas e faturas **não** entram por este caminho.
+Transferências, objetivos, parcelas, fixas e pagamento de fatura **não** entram por este caminho. Na fatura do cartão, só entra item de compra única (seção "Item de fatura"); compra parcelada ou fixa continua no app e no site.
 
 ## Como funciona
 
@@ -165,6 +165,78 @@ curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/muse-ingest" \
 
 Só depois da resposta `"status": "excluida"` o Muse cria os lançamentos corretos, cada um com a sua chave.
 
+## Item de fatura (compra única no cartão)
+
+Mesmo endpoint e mesmo token, com `"acao": "criar_fatura_item"`. Entra só **compra única**: parcelada, fixa e pagamento de fatura continuam no app e no site.
+
+```json
+{
+  "acao": "criar_fatura_item",
+  "idempotency_key": "muse-2026-12-14-claude-fatura",
+  "descricao": "Claude",
+  "valor_centavos": 11000,
+  "data_compra": "2026-12-14",
+  "cartao_id": 4,
+  "categoria_id": 106,
+  "origem": "muse",
+  "confirmado_pelo_usuario": true
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `acao` | `"criar_fatura_item"`. |
+| `idempotency_key` | Mesmas regras da criação. Uma chave nova para cada compra. |
+| `descricao` | Até **100** caracteres (o limite do site para compra no cartão), sem `[` e `]`. |
+| `valor_centavos` | Inteiro maior que zero (R$ 110,00 = `11000`). |
+| `data_compra` | `AAAA-MM-DD`, de hoje (horário de Brasília) ou antes. |
+| `cartao_id` | **Número**. Cartão ativo do dono do token (cartões não são compartilhados por parceria). |
+| `categoria_id` | **Número**. Categoria ativa do dono do token que aceite despesa (tipo `despesa` ou `ambos`, como no site), do mesmo espaço do cartão (Pessoal ou a mesma empresa). |
+| `origem` | Sempre `"muse"`. |
+| `confirmado_pelo_usuario` | Precisa ser `true`. Sem isso, nada é criado. |
+
+Qualquer outro campo recusa o pedido, inclusive `mes_fatura`.
+
+**Mês da fatura:** quem calcula é o banco, com a regra do site e do app. Compra até o dia do fechamento entra na fatura do mês; depois dele, na do mês seguinte. Num cartão que fecha no dia 6, a compra de 14/12/2026 entra na fatura `2027-01`. Se a fatura da compra já fechou, o pedido é recusado.
+
+A escrita passa pela função de banco `public.muse_create_invoice_item` (só o `service_role`), que age como o dono do token e chama a RPC canônica `execute_manual_financial_action('create_card_purchase')` com frequência `unica`, a mesma da compra no site. O item nasce em aberto (`pago = false`), como parcela 1 de 1. Como em toda compra única do site, `grupo_parcela_id` aponta para o próprio item. A origem `muse` e uma cópia do item ficam em `ai_action_audit` (`action_type = 'muse_create_fatura_item'`), porque `ai_transaction_origins` só aceita ids de `transacoes`.
+
+Migration: `supabase/migrations/20261214120000_muse_item_de_fatura.sql`.
+
+Sucesso: `201` (criado) ou `200` (repetição idempotente, com `"replay": true` e os mesmos dados).
+
+```json
+{ "ok": true, "fatura_item_id": 987, "recibo_id": "uuid", "mes_fatura": "2027-01", "valor_centavos": 11000, "replay": false }
+```
+
+| Status | `error` | Quando |
+|---|---|---|
+| 401 | `MUSE_INVALID_TOKEN` | Token ausente, inválido ou revogado. |
+| 403 | `MUSE_CONFIRMATION_REQUIRED` | `confirmado_pelo_usuario` diferente de `true`. |
+| 403 | `MUSE_CARD_NOT_ALLOWED` | Cartão inexistente, arquivado ou de outra pessoa. |
+| 409 | `MUSE_IDEMPOTENCY_CONFLICT` | Mesma chave com outro conteúdo. |
+| 422 | `MUSE_FUTURE_PURCHASE_DATE` | `data_compra` no futuro. |
+| 422 | `MUSE_INVOICE_CLOSED` | A fatura em que a compra cairia já fechou. |
+| 422 | `MUSE_CARD_LIMIT_EXCEEDED` | A compra passa do limite do cartão. |
+| 422 | `MUSE_CATEGORY_NOT_ALLOWED` | Categoria de outra pessoa, arquivada ou que não aceita despesa. |
+| 422 | `MUSE_SPACE_MISMATCH` | Cartão e categoria de espaços diferentes (Pessoal e empresa). |
+| 422 | `MUSE_INVALID_*`, `MUSE_UNKNOWN_FIELD` | Campo inválido, ausente ou extra. |
+| 429 | `MUSE_LIMIT_REACHED` | Teto de segurança, limite do plano ou mais de 180 ações por hora. |
+
+```bash
+curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/muse-ingest" \
+  -H "Authorization: Bearer <TOKEN_MUSE>" \
+  -H "Content-Type: application/json" \
+  -d '{"acao":"criar_fatura_item","idempotency_key":"muse-2026-12-14-claude-fatura","descricao":"Claude","valor_centavos":11000,"data_compra":"2026-12-14","cartao_id":4,"categoria_id":106,"origem":"muse","confirmado_pelo_usuario":true}'
+```
+
+Para descobrir o id do cartão, no SQL Editor do Supabase:
+
+```sql
+select c.id, c.nome, c.dia_fechamento from public.cartoes c join auth.users u on u.id = c.user_id
+where lower(u.email) = lower('SEU_EMAIL') and c.ativo order by c.nome;
+```
+
 ## Teste com curl
 
 ```bash
@@ -178,7 +250,7 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão segue a mesma ordem, com a migration `20261213120000_muse_excluir_lancamento.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão e o item de fatura seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql` e `20261214120000_muse_item_de_fatura.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch.
 2. Aplicar a migration em produção:
@@ -191,6 +263,7 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 
 ## Testes
 
-- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação e de exclusão, token por hash, chave de idempotência, payload da RPC e tradução dos erros.
+- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão e de item de fatura, token por hash, chave de idempotência, payload da RPC e tradução dos erros.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
+- `supabase/tests/muse_item_de_fatura.test.sql` (pgTAP, no CI): só o `service_role` chama; fatura certa antes e depois do fechamento; compra única em aberto; origem e cópia na auditoria; replay sem duplicar; conflito de chave; cartão de outra pessoa; categoria incompatível; data futura; fatura fechada; limite do cartão.
 - `supabase/tests/ingestao_muse.test.sql` (pgTAP, no CI): só o `service_role` chama; receita incerta e despesa paga; origem e auditoria; replay sem duplicar; conflito de chave (valor e incerto); conta de outra pessoa; categoria incompatível; fixa recusada.
