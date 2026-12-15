@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(32);
 
 insert into auth.users (id, email, raw_user_meta_data, created_at) values
   ('f0000000-0000-4000-8000-0000000000f1', 'muse-fixa-dono@finflow.test',
@@ -189,6 +189,13 @@ select is(
     'purchase_id', (select id from public.fatura_itens where descricao = 'Do site (Fixa)' and parcela_atual = 2), 'series_scope', 'one'),
     gen_random_uuid(), 'f0000000-0000-4000-8000-0000000000f1', clock_timestamp()) -> 'result' ->> 'deleted_count',
   '1', 'Excluir uma cobrança pelo site continua apagando só ela'
+);
+
+-- A renovação automática (abertura do site e do app) não recria a fixa encerrada.
+select public.refresh_my_recurring_schedules();
+select is(
+  (select count(*)::integer from public.fatura_itens where grupo_parcela_id = current_setting('teste.hojefixa')::bigint),
+  2, 'A fixa encerrada no dia da cobrança não volta a crescer'
 );
 
 select * from finish();

@@ -19,7 +19,11 @@
 --     'open_series' apagaria também a cobrança já feita em fatura aberta. Os
 --     alcances existentes não mudam; o resultado passa a trazer group_id.
 --     private.ai_prepare_action e private.ai_execute_card_action são as
---     versões atuais com essa única adição.
+--     versões atuais com essa adição.
+--   * Encerrar marca a série em private.series_fixas_encerradas ('cartao_' +
+--     grupo_parcela_id), e public.refresh_my_recurring_schedules a ignora. Sem
+--     isso, uma cobrança de hoje ainda em aberto faria a renovação automática
+--     recriar os 60 meses na próxima abertura do site ou do app.
 --   * Auditoria em ai_action_audit: 'muse_create_fatura_fixa' (origem 'muse' e
 --     o que foi criado) e 'muse_end_fatura_fixa' (cópia do que foi apagado).
 --
@@ -28,7 +32,10 @@
 -- e recriar private.ai_prepare_action como em
 -- 20261006120000_metas_e_limites_das_categorias.sql e
 -- private.ai_execute_card_action como em
--- 20260929203600_linha_de_base_producao.sql. Nada disso apaga itens. ATENÇÃO:
+-- 20260929203600_linha_de_base_producao.sql e
+-- public.refresh_my_recurring_schedules como em
+-- 20261014120000_encerrar_fixa_a_partir_do_mes.sql (as fixas de cartão já
+-- encerradas com cobrança em aberto voltariam a crescer). Nada disso apaga itens. ATENÇÃO:
 -- não apague as linhas de ai_action_audit dessas duas ações; elas são o único
 -- registro da origem das fixas e das cobranças removidas no encerramento.
 
@@ -511,6 +518,7 @@ declare
   target_ids bigint[] := '{}';
   deleted_count integer;
   marker text[];
+  item_row_fixa boolean := false;
 begin
   if action_name='create_card_purchase' then
     perform private.ai_lock_card(caller,(payload->>'card_id')::bigint,true);
@@ -640,6 +648,7 @@ begin
     -- faturas fechadas permanecem intactas. Em 'current_and_future', só da
     -- data da cobrança escolhida em diante.
     purchase_date:=case when scope_value='current_and_future' then item_row.data_compra end;
+    item_row_fixa:=item_row.descricao like '%(Fixa)%';
     for item_row in
       select i.* from public.fatura_itens i
       where i.user_id=caller and coalesce(i.grupo_parcela_id,i.id)=group_id and not i.pago
@@ -653,6 +662,13 @@ begin
     if cardinality(target_ids)=0 then perform private.ai_fail('AI_NO_OPEN_CARD_PURCHASES'); end if;
     delete from public.fatura_itens where user_id=caller and id=any(target_ids);
     get diagnostics deleted_count=row_count;
+    -- Fixa encerrada: a renovação automática não recria os meses apagados
+    -- (ver refresh_my_recurring_schedules).
+    if scope_value='current_and_future' and item_row_fixa then
+      insert into private.series_fixas_encerradas(user_id,series_id)
+      values(caller,'cartao_'||group_id)
+      on conflict do nothing;
+    end if;
     return jsonb_build_object('purchase_id',purchase_id,'group_id',group_id,'deleted',true,'scope',scope_value,'deleted_count',deleted_count);
   end if;
 
@@ -773,6 +789,128 @@ begin
   return null;
 end;
 $_$;
+
+
+CREATE OR REPLACE FUNCTION "public"."refresh_my_recurring_schedules"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  caller uuid := auth.uid();
+  horizon date := (current_date + interval '5 years')::date;
+  recurring record;
+  transaction_template public.transacoes%rowtype;
+  card_template public.fatura_itens%rowtype;
+  next_date date;
+  next_invoice text;
+  created_transactions integer := 0;
+  created_card_items integer := 0;
+  series_created integer := 0;
+  scheduled_count integer := 0;
+  target_count integer := 0;
+begin
+  if caller is null then raise exception 'AUTH_REQUIRED'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('finflow-recurring:' || caller::text, 0));
+
+  -- Séries fixas com pelo menos uma ocorrência pendente a partir de hoje.
+  -- Antes, um EXISTS com LIKE era repetido para CADA lançamento fixo contra
+  -- todos os lançamentos da pessoa (custo quadrático: ~220 ms por abertura
+  -- do Início com 5 séries de 60 meses, ~900 ms sob carga). Agora as séries
+  -- pendentes são calculadas uma vez e cruzadas pelo identificador.
+  for recurring in
+    with fixas as (
+      select (regexp_match(t.descricao, '\[Serie:([^]]+)\]'))[1] as series_id,
+        case when t.descricao like '%(Fixa semanal)%' then 'semanal'
+             when t.descricao like '%(Fixa anual)%' then 'anual' else 'mensal' end as frequency
+      from public.transacoes t
+      where t.user_id = caller and t.descricao ~ '\[Serie:[^]]+\]' and t.descricao like '%(Fixa%'
+    ),
+    series_pendentes as (
+      select distinct (regexp_match(pending.descricao, '\[Serie:([^]]+)\]'))[1] as series_id
+      from public.transacoes pending
+      where pending.user_id = caller
+        and pending.status = 'pendente' and pending.data_vencimento >= current_date
+        and pending.descricao ~ '\[Serie:[^]]+\]'
+    )
+    select distinct fixas.series_id, fixas.frequency
+    from fixas
+    join series_pendentes using (series_id)
+    -- Fixas encerradas com "esta e as próximas" não voltam a crescer.
+    where not exists (
+      select 1 from private.series_fixas_encerradas encerrada
+      where encerrada.user_id = caller and encerrada.series_id = fixas.series_id
+    )
+  loop
+    transaction_template := null;
+    select t.* into transaction_template from public.transacoes t
+    where t.user_id = caller and t.descricao like '%[Serie:' || recurring.series_id || ']%'
+    order by t.data_vencimento desc, t.id desc limit 1;
+    if transaction_template.id is null then continue; end if;
+
+    series_created := 0;
+    target_count := case recurring.frequency when 'semanal' then 260 when 'anual' then 5 else 60 end;
+    select count(*) into scheduled_count from public.transacoes t
+    where t.user_id = caller
+      and t.descricao like '%[Serie:' || recurring.series_id || ']%'
+      and t.status = 'pendente'
+      and t.data_vencimento >= current_date;
+    next_date := case recurring.frequency when 'semanal' then transaction_template.data_vencimento + 7
+      when 'anual' then private.finflow_add_months_clamped(transaction_template.data_vencimento, 12)
+      else private.finflow_add_months_clamped(transaction_template.data_vencimento, 1) end;
+    while scheduled_count < target_count and series_created < target_count loop
+      insert into public.transacoes(user_id,tipo,valor,descricao,data_vencimento,data_realizacao,conta_id,categoria_id,status)
+      values(caller,transaction_template.tipo,transaction_template.valor,transaction_template.descricao,next_date,null,
+        transaction_template.conta_id,transaction_template.categoria_id,'pendente') returning * into transaction_template;
+      created_transactions := created_transactions + 1;
+      series_created := series_created + 1;
+      scheduled_count := scheduled_count + 1;
+      next_date := case recurring.frequency when 'semanal' then next_date + 7
+        when 'anual' then private.finflow_add_months_clamped(next_date, 12)
+        else private.finflow_add_months_clamped(next_date, 1) end;
+    end loop;
+  end loop;
+
+  for recurring in
+    select distinct fi.grupo_parcela_id as group_id from public.fatura_itens fi
+    where fi.user_id = caller and fi.grupo_parcela_id is not null and fi.descricao like '%(Fixa)%'
+      and exists (
+        select 1 from public.fatura_itens pending
+        where pending.user_id = caller and pending.grupo_parcela_id = fi.grupo_parcela_id
+          and pending.descricao like '%(Fixa)%' and not pending.pago and pending.data_compra >= current_date
+      )
+      -- Fixas de cartão encerradas com "esta e as próximas" não voltam a crescer.
+      and not exists (
+        select 1 from private.series_fixas_encerradas encerrada
+        where encerrada.user_id = caller and encerrada.series_id = 'cartao_' || fi.grupo_parcela_id
+      )
+  loop
+    card_template := null;
+    select fi.* into card_template from public.fatura_itens fi
+    where fi.user_id = caller and fi.grupo_parcela_id = recurring.group_id and fi.descricao like '%(Fixa)%'
+    order by fi.data_compra desc, fi.id desc limit 1;
+    if card_template.id is null then continue; end if;
+
+    series_created := 0;
+    select count(*) into scheduled_count from public.fatura_itens fi
+    where fi.user_id = caller and fi.grupo_parcela_id = recurring.group_id
+      and fi.descricao like '%(Fixa)%' and not fi.pago and fi.data_compra >= current_date;
+    next_date := private.finflow_add_months_clamped(card_template.data_compra, 1);
+    next_invoice := to_char(to_date(card_template.mes_fatura || '-01', 'YYYY-MM-DD') + interval '1 month', 'YYYY-MM');
+    while scheduled_count < 60 and series_created < 60 loop
+      insert into public.fatura_itens(cartao_id,user_id,descricao,valor,data_compra,mes_fatura,parcela_atual,total_parcelas,grupo_parcela_id,categoria_id,pago)
+      values(card_template.cartao_id,caller,card_template.descricao,card_template.valor,next_date,next_invoice,
+        card_template.parcela_atual + 1,1,recurring.group_id,card_template.categoria_id,false) returning * into card_template;
+      created_card_items := created_card_items + 1;
+      series_created := series_created + 1;
+      scheduled_count := scheduled_count + 1;
+      next_date := private.finflow_add_months_clamped(next_date, 1);
+      next_invoice := to_char(to_date(next_invoice || '-01', 'YYYY-MM-DD') + interval '1 month', 'YYYY-MM');
+    end loop;
+  end loop;
+
+  return jsonb_build_object('transactions_created',created_transactions,'card_items_created',created_card_items,'horizon',horizon);
+end;
+$$;
 
 
 CREATE OR REPLACE FUNCTION "public"."muse_create_recurring_invoice_item"("p_user_id" "uuid", "p_card_id" bigint, "p_category_id" bigint, "p_description" "text", "p_value_cents" bigint, "p_start_date" "date", "p_idempotency_key" "uuid") RETURNS "jsonb"
