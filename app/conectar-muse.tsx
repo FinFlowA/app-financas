@@ -28,8 +28,8 @@ export default function ConectarMuse() {
   const [permissao, setPermissao] = useState<MusePermissao>("leitura");
   const [senha, setSenha] = useState("");
   const [codigo, setCodigo] = useState("");
-  // O texto com o token fica só na memória desta tela.
-  const [texto, setTexto] = useState<string | null>(null);
+  // A chave fica só na memória desta tela.
+  const [gerado, setGerado] = useState<{ texto: string; chave: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -73,7 +73,7 @@ export default function ConectarMuse() {
         return;
       }
       const { token } = data as { token: string };
-      setTexto(textoDeConexao(process.env.EXPO_PUBLIC_SUPABASE_URL ?? "", token, permissao));
+      setGerado({ texto: textoDeConexao(process.env.EXPO_PUBLIC_SUPABASE_URL ?? "", permissao), chave: token });
       void carregar();
     } catch {
       Alert.alert("Não foi possível conectar", mensagemErroMuse(undefined));
@@ -84,7 +84,7 @@ export default function ConectarMuse() {
   }
 
   function desconectar(conexao: MuseConexao) {
-    Alert.alert("Desconectar o Muse?", `O token com final ${conexao.final_do_token} para de funcionar na hora.`, [
+    Alert.alert("Desconectar o Muse?", `A chave com final ${conexao.final_do_token} para de funcionar na hora.`, [
       { text: "Manter", style: "cancel" },
       {
         text: "Desconectar",
@@ -93,7 +93,7 @@ export default function ConectarMuse() {
           const { error } = await supabase.rpc("desconectar_muse", { p_id: conexao.id });
           if (error) Alert.alert("Não foi possível desconectar", mensagemErroMuse(error.message));
           else {
-            setTexto(null);
+            setGerado(null);
             void carregar();
           }
         },
@@ -128,14 +128,18 @@ export default function ConectarMuse() {
             ))}
           </View>
 
-          {texto ? (
+          {gerado ? (
             <View style={[...cartao, { borderColor: theme.primary }]}>
-              <Text style={titulo}>Copie e cole na conversa com o Muse</Text>
-              <Text style={apoio}>Este texto contém o seu token e não aparece de novo. Não envie a mais ninguém. Toque em “Copiar ou enviar” e escolha copiar ou o próprio Muse.</Text>
-              <Text selectable style={[styles.texto, { backgroundColor: theme.surfaceMuted, color: theme.text }]}>{texto}</Text>
-              <Button title="Copiar ou enviar" color={FinFlowColors.primary} onPress={() => { void Share.share({ message: texto }).catch(() => undefined); }} />
-              <TouchableOpacity onPress={() => setTexto(null)} accessibilityRole="button" style={styles.secundario}>
-                <Text style={[styles.secundarioTexto, { color: theme.primaryDark }]}>Já colei no Muse</Text>
+              <Text style={titulo}>1. Cole este texto na conversa com o Muse</Text>
+              <Text style={apoio}>O texto não contém a chave. Depois de ler, o Muse abre um campo seguro para ela. Toque em “Copiar ou enviar texto” e escolha copiar ou o próprio Muse.</Text>
+              <Text selectable style={[styles.texto, { backgroundColor: theme.surfaceMuted, color: theme.text }]}>{gerado.texto}</Text>
+              <Button title="Copiar ou enviar texto" color={FinFlowColors.primary} onPress={() => { void Share.share({ message: gerado.texto }).catch(() => undefined); }} />
+              <Text style={titulo}>2. Cole a chave no campo seguro do Muse</Text>
+              <Text style={apoio}>Use só o campo “Chave da API” que o Muse abrir. Não envie na conversa: o Muse recusa chaves que passaram pelo chat. Ela não aparece de novo. Toque em “Copiar chave” e escolha copiar.</Text>
+              <Text selectable style={[styles.texto, { backgroundColor: theme.surfaceMuted, color: theme.text }]}>{gerado.chave}</Text>
+              <Button title="Copiar chave" color={FinFlowColors.primary} onPress={() => { void Share.share({ message: gerado.chave }).catch(() => undefined); }} />
+              <TouchableOpacity onPress={() => setGerado(null)} accessibilityRole="button" style={styles.secundario}>
+                <Text style={[styles.secundarioTexto, { color: theme.primaryDark }]}>Já conectei o Muse</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -167,7 +171,7 @@ export default function ConectarMuse() {
                   <TextInput style={[...campo, styles.codigo]} value={codigo} onChangeText={setCodigo} keyboardType="number-pad" autoComplete="one-time-code" maxLength={7} accessibilityLabel="Código do app autenticador" />
                 </>
               )}
-              <Button title={ocupado ? "Aguarde" : "Gerar texto de conexão"} color={FinFlowColors.primary} disabled={ocupado} onPress={() => { void conectar(); }} />
+              <Button title={ocupado ? "Aguarde" : "Gerar texto e chave"} color={FinFlowColors.primary} disabled={ocupado} onPress={() => { void conectar(); }} />
             </View>
           )}
 
@@ -185,14 +189,14 @@ export default function ConectarMuse() {
               <View key={conexao.id} style={[styles.conexao, { borderColor: theme.border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.opcaoTitulo, { color: theme.text }]}>{conexao.permissao === "completa" ? "Consultar e alterar" : "Só consultar"}</Text>
-                  <Text style={apoio}>Token com final {conexao.final_do_token}, criado em {dataHora(conexao.criada_em)}. {conexao.ultimo_uso_em ? `Último uso em ${dataHora(conexao.ultimo_uso_em)}.` : "Ainda não foi usado."}</Text>
+                  <Text style={apoio}>Chave com final {conexao.final_do_token}, criado em {dataHora(conexao.criada_em)}. {conexao.ultimo_uso_em ? `Último uso em ${dataHora(conexao.ultimo_uso_em)}.` : "Ainda não foi usado."}</Text>
                 </View>
                 <TouchableOpacity onPress={() => desconectar(conexao)} accessibilityRole="button" hitSlop={8}>
                   <Text style={[styles.secundarioTexto, { color: FinFlowColors.red }]}>Desconectar</Text>
                 </TouchableOpacity>
               </View>
             ))}
-            <Text style={apoio}>O token funciona como uma senha da sua conta e não pede a verificação em duas etapas. Se achar que alguém o viu, desconecte e gere outro.</Text>
+            <Text style={apoio}>A chave funciona como uma senha da sua conta e não pede a verificação em duas etapas. Se achar que alguém a viu, desconecte e gere outra.</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

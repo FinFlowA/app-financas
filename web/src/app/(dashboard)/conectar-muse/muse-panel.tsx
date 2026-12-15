@@ -20,9 +20,9 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
   const supabase = useMemo(() => createClient(), []);
   const [conexoes, setConexoes] = useState(conexoesIniciais);
   const [permissao, setPermissao] = useState<MusePermissao>("leitura");
-  // O texto com o token fica só na memória desta tela.
-  const [texto, setTexto] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState(false);
+  // A chave fica só na memória desta tela.
+  const [gerado, setGerado] = useState<{ texto: string; chave: string } | null>(null);
+  const [copiado, setCopiado] = useState<"texto" | "chave" | null>(null);
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -55,20 +55,20 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
       const { token, ...conexao } = data as MuseConexao & { token: string };
       formulario.reset();
       setConexoes((atuais) => [conexao, ...(atuais ?? [])]);
-      setCopiado(false);
-      setTexto(textoDeConexao(supabaseUrl, token, permissao));
+      setCopiado(null);
+      setGerado({ texto: textoDeConexao(supabaseUrl, permissao), chave: token });
     } finally {
       setOcupado(false);
     }
   }
 
-  async function copiar() {
-    if (!texto) return;
+  async function copiar(qual: "texto" | "chave") {
+    if (!gerado) return;
     try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
+      await navigator.clipboard.writeText(gerado[qual]);
+      setCopiado(qual);
     } catch {
-      setErro("Não foi possível copiar. Selecione o texto e copie manualmente.");
+      setErro("Não foi possível copiar. Selecione o conteúdo e copie manualmente.");
     }
   }
 
@@ -79,7 +79,7 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
     if (error) setErro(mensagemErroMuse(error.message));
     else {
       setConexoes((atuais) => (atuais ?? []).filter((item) => item.id !== id));
-      setTexto(null);
+      setGerado(null);
     }
     setConfirmando(null);
     setOcupado(false);
@@ -108,14 +108,19 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
         </ol>
       </section>
 
-      {texto ? (
+      {gerado ? (
         <section className="ff-card border-primary/40 p-5 sm:p-6" aria-live="polite">
-          <h2 className="text-lg font-extrabold text-foreground">Copie e cole na conversa com o Muse</h2>
-          <p className="mt-1 text-sm leading-6 text-foreground-muted">Este texto contém o seu token e não aparece de novo. Não envie a mais ninguém.</p>
-          <textarea readOnly value={texto} rows={14} aria-label="Texto de conexão" onFocus={(event) => event.currentTarget.select()} className={`${INPUT} resize-y font-mono text-xs leading-5`} />
+          <h2 className="text-lg font-extrabold text-foreground">1. Cole este texto na conversa com o Muse</h2>
+          <p className="mt-1 text-sm leading-6 text-foreground-muted">O texto não contém a chave. Depois de ler, o Muse abre um campo seguro para ela.</p>
+          <textarea readOnly value={gerado.texto} rows={14} aria-label="Texto de conexão" onFocus={(event) => event.currentTarget.select()} className={`${INPUT} resize-y font-mono text-xs leading-5`} />
+          <button type="button" onClick={() => copiar("texto")} className="ff-focus mt-4 rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90">{copiado === "texto" ? "Texto copiado" : "Copiar texto"}</button>
+
+          <h2 className="mt-7 text-lg font-extrabold text-foreground">2. Cole a chave no campo seguro do Muse</h2>
+          <p className="mt-1 text-sm leading-6 text-foreground-muted">Use só o campo “Chave da API” que o Muse abrir. Não envie na conversa: o Muse recusa chaves que passaram pelo chat. Ela não aparece de novo.</p>
+          <input readOnly value={gerado.chave} aria-label="Chave da API" onFocus={(event) => event.currentTarget.select()} className={`${INPUT} font-mono text-xs`} />
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={copiar} className="ff-focus rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90">{copiado ? "Texto copiado" : "Copiar texto"}</button>
-            <button type="button" onClick={() => setTexto(null)} className="ff-focus rounded-ff-sm border border-border bg-surface px-5 py-3 text-sm font-bold text-foreground">Já colei no Muse</button>
+            <button type="button" onClick={() => copiar("chave")} className="ff-focus rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90">{copiado === "chave" ? "Chave copiada" : "Copiar chave"}</button>
+            <button type="button" onClick={() => setGerado(null)} className="ff-focus rounded-ff-sm border border-border bg-surface px-5 py-3 text-sm font-bold text-foreground">Já conectei o Muse</button>
           </div>
         </section>
       ) : (
@@ -144,7 +149,7 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
                 <input type="text" name="codigo" inputMode="numeric" autoComplete="one-time-code" required maxLength={7} className={`${INPUT} text-center tracking-[.35em]`} />
               </label>
             )}
-            <button disabled={ocupado} className="ff-focus mt-4 rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90 disabled:opacity-60">{ocupado ? "Conectando..." : "Gerar texto de conexão"}</button>
+            <button disabled={ocupado} className="ff-focus mt-4 rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90 disabled:opacity-60">{ocupado ? "Conectando..." : "Gerar texto e chave"}</button>
           </form>
         </section>
       )}
@@ -161,7 +166,7 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
               <li key={conexao.id} className="flex flex-wrap items-center justify-between gap-3 rounded-ff-md border border-border bg-surface-muted p-4">
                 <div>
                   <p className="text-sm font-extrabold text-foreground">{conexao.permissao === "completa" ? "Consultar e alterar" : "Só consultar"}</p>
-                  <p className="mt-1 text-xs leading-5 text-foreground-muted">Token com final {conexao.final_do_token}, criado em {dataHora(conexao.criada_em)}. {conexao.ultimo_uso_em ? `Último uso em ${dataHora(conexao.ultimo_uso_em)}.` : "Ainda não foi usado."}</p>
+                  <p className="mt-1 text-xs leading-5 text-foreground-muted">Chave com final {conexao.final_do_token}, criado em {dataHora(conexao.criada_em)}. {conexao.ultimo_uso_em ? `Último uso em ${dataHora(conexao.ultimo_uso_em)}.` : "Ainda não foi usado."}</p>
                 </div>
                 {confirmando === conexao.id ? (
                   <div className="flex gap-2">
@@ -175,7 +180,7 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
             ))}
           </ul>
         )}
-        <p className="mt-4 text-xs leading-5 text-foreground-muted">O token funciona como uma senha da sua conta e não pede a verificação em duas etapas. Se achar que alguém o viu, desconecte e gere outro.</p>
+        <p className="mt-4 text-xs leading-5 text-foreground-muted">A chave funciona como uma senha da sua conta e não pede a verificação em duas etapas. Se achar que alguém a viu, desconecte e gere outra.</p>
       </section>
     </div>
   );
