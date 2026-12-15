@@ -906,6 +906,20 @@ export default function ConfiguracoesScreen() {
               </View>
               <MaterialIcons name="chevron-right" size={22} color={Cores.secundario} />
             </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.configRow, { borderBottomWidth: 1, borderBottomColor: Cores.borda }]}
+              onPress={() => router.push("/conectar-muse" as any)}
+              activeOpacity={0.75}
+            >
+              <View style={styles.configLeft}>
+                <MaterialIcons name="link" size={24} color="#2A9D8F" />
+                <View>
+                  <Text style={[styles.configText, { color: Cores.texto }]}>Conectar o Muse</Text>
+                  <Text style={[styles.configSubtext, { color: Cores.secundario }]}>Assistente que consulta e lança por você</Text>
+                </View>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={Cores.secundario} />
+            </TouchableOpacity>
             <View style={[styles.configRow, { borderBottomWidth: 1, borderBottomColor: Cores.borda }]}>
               <View style={styles.configLeft}>
                 <MaterialIcons name={isDark ? "dark-mode" : "light-mode"} size={24} color={isDark ? "#E9C46A" : "#F4A261"} />

@@ -301,6 +301,11 @@ export function parseMuseKeys(secret: string | undefined): { userId: string; tok
     });
 }
 
+/** Token gerado na tela "Conectar o Muse" (criar_conexao_muse): só esse formato vai ao banco. */
+export function isMuseConnectionToken(token: string): boolean {
+  return /^ffm_[A-Za-z0-9_-]{43}$/.test(token);
+}
+
 /** Dono do token, comparando o hash em tempo constante; null se não bater. */
 export async function userForToken(token: string, keys: { userId: string; tokenHash: string }[]): Promise<string | null> {
   if (!token || token.length < 32 || token.length > 512) return null;

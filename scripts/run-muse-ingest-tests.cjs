@@ -161,6 +161,29 @@ async function testarApiCompleta(index) {
   assert(sql.includes("-- Reverter:"), "migration da API com Reverter");
 }
 
+/** Tela "Conectar o Muse": texto colado no Muse, token do banco e permissão. */
+function testarConexao(index) {
+  const texto = read("lib/muse-conexao.ts");
+  equal(texto, read("web/src/lib/muse-conexao.ts"), "app e site usam o mesmo texto de conexão");
+  const conexaoPath = path.join(tempDir, "conexao.cjs");
+  fs.writeFileSync(conexaoPath, ts.transpileModule(texto, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText);
+  const { textoDeConexao, mensagemErroMuse } = require(conexaoPath);
+  const token = `ffm_${crypto.randomBytes(32).toString("base64url")}`;
+  assert(core.isMuseConnectionToken(token), "token da tela é reconhecido");
+  for (const outro of ["", "ffm_curto", token.slice(4), `${token}x`, `${token} `]) assert(!core.isMuseConnectionToken(outro), `token fora do formato: ${outro}`);
+  const completo = textoDeConexao("https://exemplo.supabase.co/", token, "completa");
+  assert(completo.includes("https://exemplo.supabase.co/functions/v1/muse-ingest\n") && completo.includes(token), "texto traz endereço e token");
+  assert(completo.includes("confirmado_pelo_usuario") && !textoDeConexao("https://x", token, "leitura").includes("confirmado_pelo_usuario"), "só o acesso completo fala em gravar");
+  assert(mensagemErroMuse("AUTH_STEP_UP_REQUIRED").includes("senha"), "erro de senha expirada");
+  // Permissão de leitura barra qualquer escrita, antiga ou nova, antes da validação.
+  const trava = index.indexOf('"MUSE_READ_ONLY_TOKEN"');
+  assert(trava > 0 && trava < index.indexOf("readMuseApiRequest(body") && trava < index.indexOf("museAction(body)"), "token de leitura não chega às escritas");
+  assert(api.MUSE_API_READS.every((acao) => acao.startsWith("consultar_")), "leituras são só consultas");
+  const sql = read("supabase/migrations/20261217120000_conexoes_do_muse.sql");
+  assert(/REVOKE ALL ON FUNCTION "public"\."muse_autenticar"[^;]*FROM PUBLIC, "anon", "authenticated"/.test(sql), "só o service_role confere tokens");
+  assert(sql.includes("AUTH_STEP_UP_REQUIRED") && sql.includes("-- Reverter:"), "login recente e Reverter na migration");
+}
+
 (async () => {
   // Validação.
   const ok = core.validateMusePayload(base);
@@ -369,6 +392,7 @@ async function testarApiCompleta(index) {
   assert(fixaSql.includes("-- Reverter:"), "migration da fixa com Reverter");
 
   await testarApiCompleta(index);
+  testarConexao(index);
 
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("Muse ingest tests passed.");
