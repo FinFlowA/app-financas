@@ -246,6 +246,19 @@ const HELP_BY_ROUTE: ReadonlyArray<{ route: string; exact?: boolean; content: He
     },
   },
   {
+    route: "/conectar-muse",
+    content: {
+      ...FINN.security,
+      title: "Conectar o Muse",
+      description: "Gere o texto que liga o assistente Muse à sua conta.",
+      items: [
+        "Comece com “Só consultar” se quiser apenas fazer perguntas.",
+        "Copie o texto na hora: o token não aparece de novo.",
+        "Desconecte aqui quando não quiser mais usar.",
+      ],
+    },
+  },
+  {
     route: "/configuracoes",
     content: {
       ...FINN.guide,

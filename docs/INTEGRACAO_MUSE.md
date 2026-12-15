@@ -9,7 +9,7 @@ A lista do que existe, com exemplo de cada ação, está em [API completa](#api-
 ## Como funciona
 
 1. O Muse chama `POST /functions/v1/muse-ingest` com `Authorization: Bearer <token-do-muse>`.
-2. A função confere o token pelo hash SHA-256 guardado no secret `MUSE_INGEST_API_KEYS`. O token em si nunca fica no repositório, no app nem no banco.
+2. A função confere o token pelo hash SHA-256, guardado no banco (conexão feita pela tela) ou no secret `MUSE_INGEST_API_KEYS`. O token em si nunca fica no repositório, no app nem no banco.
 3. O corpo é validado campo a campo antes de qualquer escrita. Sem `confirmado_pelo_usuario: true`, nada é criado.
 4. A escrita passa pela função de banco `public.muse_ingest_transaction` (só o `service_role` pode chamá-la). Ela age como o dono do token apenas dentro da transação e chama a RPC canônica `execute_manual_financial_action('create_transaction')`, a mesma do site. Por isso valem as mesmas regras:
    - conta e categoria do usuário, ou compartilhadas por parceria válida;
@@ -20,9 +20,24 @@ A lista do que existe, com exemplo de cada ação, está em [API completa](#api-
 
 Migration: `supabase/migrations/20261209120000_ingestao_muse.sql`.
 
-## Token
+## Conectar pelo site ou app
 
-Gere um token aleatório longo e guarde só o hash no Supabase.
+Qualquer pessoa conecta o Muse sozinha, em **Configurações → Conectar o Muse**:
+
+1. Escolhe a permissão, **Só consultar** ou **Consultar e alterar**, e confirma a senha (e o código, se usar a verificação em duas etapas).
+2. Copia o texto de conexão, com o endereço, o token e as instruções. Ele aparece uma única vez.
+3. Cola o texto numa conversa com o Muse.
+4. Pergunta os saldos, para testar.
+
+Na mesma tela ficam as conexões ativas, com o último uso, e o botão **Desconectar**, que vale na hora. São até 3 conexões por pessoa.
+
+Um token "Só consultar" aceita apenas `consultar_*`; o resto responde 403 `MUSE_READ_ONLY_TOKEN`. O banco guarda só o hash do token (`private.muse_conexoes`).
+
+Migration: `supabase/migrations/20261217120000_conexoes_do_muse.sql`.
+
+## Token pelo servidor
+
+É a forma antiga, que continua valendo e sempre dá acesso completo. Para conexões novas, prefira a tela. Gere um token aleatório longo e guarde só o hash no Supabase.
 
 ```bash
 # 1. Token (guarde com o Muse; não vai para o repositório)
@@ -38,7 +53,7 @@ npx -y supabase@2.118.0 secrets set --project-ref <ref> "MUSE_INGEST_API_KEYS=<i
 - O id do usuário é o `id` em `auth.users` (UUID).
 - Mais de um token: separe as entradas por vírgula (`id:hash,id:hash`).
 - **Rotacionar:** gere outro token, troque o hash no secret e atualize o Muse.
-- **Revogar:** remova a entrada (ou o secret inteiro). Sem nenhuma entrada válida, a função responde 503 e não aceita nada.
+- **Revogar:** remova a entrada (ou o secret inteiro). Isso não afeta as conexões feitas pela tela.
 
 ## Pedido
 
@@ -100,7 +115,7 @@ Sucesso: `201` (criado) ou `200` (repetição idempotente).
 | 422 | `MUSE_CATEGORY_NOT_ALLOWED` | Categoria de outra pessoa ou incompatível com o tipo. |
 | 422 | `MUSE_ACCOUNT_ARCHIVED`, `MUSE_CATEGORY_ARCHIVED`, `MUSE_FUTURE_REALIZATION_DATE` | Conta ou categoria arquivada; realização no futuro. |
 | 429 | `MUSE_LIMIT_REACHED` | Teto de segurança, limite do plano ou mais de 180 ações por hora. |
-| 503 | `MUSE_INGEST_DISABLED` | Nenhum token configurado no secret. |
+| 503 | `MUSE_UNAVAILABLE` | Não foi possível conferir o token agora. Tente de novo. |
 
 As respostas nunca trazem detalhes internos do banco.
 
@@ -804,13 +819,13 @@ Com os limites de plano ligados, a conciliação exige o plano Smart ou superior
 | Status | Códigos |
 | --- | --- |
 | 401 | `MUSE_INVALID_TOKEN` |
-| 403 | `MUSE_CONFIRMATION_REQUIRED`, `MUSE_ACCOUNT_NOT_ALLOWED`, `MUSE_CARD_NOT_ALLOWED`, `MUSE_GOAL_NOT_ALLOWED`, `MUSE_COMPANY_NOT_ALLOWED`, `MUSE_CONTACT_NOT_ALLOWED`, `MUSE_PLAN_REQUIRED`, `MUSE_NOT_ALLOWED` |
+| 403 | `MUSE_READ_ONLY_TOKEN`, `MUSE_CONFIRMATION_REQUIRED`, `MUSE_ACCOUNT_NOT_ALLOWED`, `MUSE_CARD_NOT_ALLOWED`, `MUSE_GOAL_NOT_ALLOWED`, `MUSE_COMPANY_NOT_ALLOWED`, `MUSE_CONTACT_NOT_ALLOWED`, `MUSE_PLAN_REQUIRED`, `MUSE_NOT_ALLOWED` |
 | 404 | `MUSE_TRANSACTION_NOT_FOUND`, `MUSE_INVOICE_ITEM_NOT_FOUND`, `MUSE_CARD_NOT_FOUND`, `MUSE_CONTACT_NOT_FOUND`, `MUSE_COMPANY_NOT_FOUND`, `MUSE_PARTNERSHIP_NOT_FOUND`, `MUSE_RESOURCE_NOT_FOUND`, `MUSE_NOTIFICATION_NOT_FOUND` |
 | 409 | `MUSE_IDEMPOTENCY_CONFLICT` |
 | 422 | `MUSE_INVALID_<CAMPO>`, `MUSE_UNKNOWN_FIELD`, `MUSE_NOTHING_TO_CHANGE` e as regras do FinFlow, por exemplo `MUSE_TRANSACTION_ALREADY_COMPLETED`, `MUSE_PAYMENT_VALUE_MISMATCH`, `MUSE_USE_INVOICE_REVERSAL`. `MUSE_OPERATION_REJECTED`: outra regra recusou o pedido |
 | 429 | `MUSE_LIMIT_REACHED` (tetos de segurança, limites do plano ou 180 ações por hora) |
 | 500 | `MUSE_INTERNAL_ERROR`, sem detalhe. Repita com a mesma chave |
-| 503 | `MUSE_INGEST_DISABLED` |
+| 503 | `MUSE_UNAVAILABLE` |
 
 O que é de outra pessoa responde 403 ou 404, igual ao que não existe.
 
@@ -818,7 +833,7 @@ O que é de outra pessoa responde 403 ou 404, igual ao que não existe.
 
 A função valida o pedido (`supabase/functions/muse-ingest/api.ts`) e chama `public.muse_executar` ou `public.muse_consultar`, que só o `service_role` pode executar. Elas assumem a identidade do dono do token e o papel `authenticated` dentro da transação, então valem o RLS, as parcerias, os tetos e os limites do plano. As escritas usam as RPCs do site; contatos, empresas e convites, que não têm RPC no FinFlow, usam as mesmas escritas do site, sob RLS. Cada escrita deixa auditoria em `ai_action_audit` (`muse_<ação>`, origem `muse`) e recibo em `private.muse_recibos`, com a cópia do que havia antes em edições e exclusões.
 
-**O token vale por quase tudo o que a pessoa faz no FinFlow e não passa pela verificação em duas etapas.** Trate-o como uma senha: guarde só no Muse e troque ao menor sinal de vazamento (seção "Token").
+**O token vale por quase tudo o que a pessoa faz no FinFlow e não passa pela verificação em duas etapas.** Trate-o como uma senha: guarde só no Muse e, ao menor sinal de vazamento, desconecte na tela e gere outro.
 
 Migration: `supabase/migrations/20261216120000_muse_api_completa.sql`.
 
@@ -835,13 +850,13 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql` e `20261216120000_muse_api_completa.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql`, `20261216120000_muse_api_completa.sql` e `20261217120000_conexoes_do_muse.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch. Antes da migration, ele termina em **falha** e o GitHub manda e-mail: é esperado, porque a branch tem o que produção ainda não tem. Confira no log que só aparecem linhas da migration nova. Falha depois da migration, ou contra a `main`, é divergência de verdade.
 2. Aplicar a migration em produção:
    `npx -y supabase@2.118.0 db query --linked --project-ref <ref> -f supabase/migrations/20261209120000_ingestao_muse.sql`
 3. Workflow **Histórico de migrations** (`ref` = a branch, `confirmar` = `REPARAR`).
-4. Configurar o secret `MUSE_INGEST_API_KEYS` (seção Token).
+4. Só para o token pelo servidor: configurar o secret `MUSE_INGEST_API_KEYS`.
 5. Publicar a função: `npx -y supabase@2.118.0 functions deploy muse-ingest --project-ref <ref> --no-verify-jwt`.
 6. Merge do PR e workflow **schema** na `main` ("Sem divergências").
 7. Testar com o curl acima usando um lançamento real de teste e excluí-lo depois.
@@ -849,6 +864,7 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 ## Testes
 
 - `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão, de item de fatura e de compra fixa (criar e encerrar), token por hash, chave de idempotência, payload da RPC e tradução dos erros. Na API completa, todo exemplo deste documento é validado, e cada ação precisa ter exemplo aqui, linha na matriz e caso no pgTAP.
+- `supabase/tests/conexoes_do_muse.test.sql` (pgTAP, no CI): login recente obrigatório; token mostrado uma vez e guardado como hash; limite de conexões; permissão; só o dono vê e desconecta; token desconectado deixa de valer.
 - `supabase/tests/muse_api_completa.test.sql` (pgTAP, no CI): só o `service_role` chama; cada escrita com resultado, replay, conflito de chave e auditoria; saldos depois de receber, pagar em parte, estornar e transferir; fatura paga e estornada; fixa encerrada só no futuro não pago; consultas; pedidos de quem não é o dono; parceria do convite à separação; conciliação.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
 - `supabase/tests/muse_fatura_fixa.test.sql` (pgTAP, no CI): só o `service_role` chama; 60 itens iguais aos de uma fixa criada pelo site; cartão que fecha no dia 6 com cobrança no dia 14; início futuro; replay e conflito; cartão, categoria e fatura recusados; encerrar remove só futuras não pagas; fixa inexistente, de outra pessoa, já encerrada; parcelada recusada; exclusões do site sem mudança.

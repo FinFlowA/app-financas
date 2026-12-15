@@ -201,6 +201,14 @@ export default async function SettingsPage() {
 
       <PreferencesPanel userId={user.id} section="alerts" />
 
+      <section className="ff-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div>
+          <h2 className="text-lg font-extrabold text-foreground">Conectar o Muse</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-foreground-muted">Deixe o assistente Muse responder sobre suas finanças e, se você permitir, lançar por você.</p>
+        </div>
+        <Link href="/conectar-muse" className="ff-focus shrink-0 rounded-ff-sm border border-border bg-surface-muted px-4 py-2.5 text-sm font-bold text-foreground hover:border-primary">Ver conexões →</Link>
+      </section>
+
       <div className="pt-2">{espaco.empresaId === null
         ? <PartnershipPanel partnerships={partnerships} userId={user.id} userEmail={email} partnerName={partnerName} />
         : <p className="rounded-xl border border-border bg-surface-muted p-4 text-sm leading-6 text-foreground-muted">A conta conjunta vale só para o espaço Pessoal. Contas e objetivos de empresa não são compartilhados com o parceiro. Troque para o Pessoal no menu lateral para ver a parceria.</p>}</div>

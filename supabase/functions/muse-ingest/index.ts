@@ -2,7 +2,8 @@
 // exclui) receitas e despesas únicas, lança compra única no cartão
 // ("criar_fatura_item") e cria ou encerra compra fixa ("criar_fatura_fixa",
 // "encerrar_fatura_fixa"). Tudo confirmado pelo dono da conta. Autenticação: `Authorization: Bearer <token>`,
-// conferido pelo hash em MUSE_INGEST_API_KEYS (nunca o token em si). A escrita
+// conferido pelo hash no banco (muse_autenticar, tela "Conectar o Muse") ou em
+// MUSE_INGEST_API_KEYS (nunca o token em si). A escrita
 // passa por muse_ingest_transaction / muse_delete_transaction /
 // muse_create_invoice_item / muse_create_recurring_invoice_item /
 // muse_end_recurring_invoice_item, que chamam a RPC canônica do site
@@ -14,9 +15,9 @@
 // Detalhes em docs/INTEGRACAO_MUSE.md.
 import { HttpRequestError, json, readJsonRequest } from "../_shared/http.ts";
 import { adminClient } from "../_shared/supabase.ts";
-import { mapApiError, MUSE_API_FIELDS, museApiResult, readMuseApiRequest } from "./api.ts";
+import { mapApiError, MUSE_API_FIELDS, MUSE_API_READS, museApiResult, readMuseApiRequest } from "./api.ts";
 import {
-  idempotencyUuid, mapDatabaseError, museAction, MUSE_FIELDS, parseMuseKeys, rpcPayload, userForToken,
+  idempotencyUuid, isMuseConnectionToken, mapDatabaseError, museAction, MUSE_FIELDS, parseMuseKeys, rpcPayload, sha256Hex, userForToken,
   validateMuseDeletion, validateMuseEndRecurring, validateMuseInvoiceItem, validateMusePayload, validateMuseRecurringItem,
 } from "./core.ts";
 
@@ -28,12 +29,24 @@ Deno.serve(async (req) => {
   // Integração servidor a servidor: sem CORS nem pré-voo de navegador.
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
 
-  const keys = parseMuseKeys(Deno.env.get("MUSE_INGEST_API_KEYS"));
-  if (!keys.length) return json({ ok: false, error: "MUSE_INGEST_DISABLED" }, 503);
-
   const authorization = req.headers.get("Authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-  const userId = await userForToken(token, keys);
+  // Token do secret (conexão feita no servidor, com acesso completo) ou gerado
+  // pela pessoa na tela "Conectar o Muse".
+  let userId = await userForToken(token, parseMuseKeys(Deno.env.get("MUSE_INGEST_API_KEYS")));
+  let somenteLeitura = false;
+  if (!userId && isMuseConnectionToken(token)) {
+    const { data, error } = await adminClient().rpc("muse_autenticar", { p_token_hash: await sha256Hex(token) });
+    if (error) {
+      console.error("[muse-ingest] falha ao conferir o token", { code: error.code ?? "unknown" });
+      return json({ ok: false, error: "MUSE_UNAVAILABLE" }, 503);
+    }
+    const conexao = (data ?? null) as { usuario_id: string; permissao: string } | null;
+    if (conexao) {
+      userId = conexao.usuario_id;
+      somenteLeitura = conexao.permissao !== "completa";
+    }
+  }
   if (!userId) return json({ ok: false, error: "MUSE_INVALID_TOKEN" }, 401);
 
   let body: Record<string, unknown>;
@@ -47,6 +60,8 @@ Deno.serve(async (req) => {
     }
     return json({ ok: false, error: "MUSE_INVALID_JSON" }, 400);
   }
+
+  if (somenteLeitura && !MUSE_API_READS.includes(String(body.acao))) return json({ ok: false, error: "MUSE_READ_ONLY_TOKEN" }, 403);
 
   const pedido = await readMuseApiRequest(body, userId);
   if (pedido) {

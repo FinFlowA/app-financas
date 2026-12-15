@@ -1555,6 +1555,7 @@ export default function RootLayout() {
               <Stack.Screen name="email-confirmed" />
               <Stack.Screen name="auth/callback" />
               <Stack.Screen name="seguranca" />
+              <Stack.Screen name="conectar-muse" />
               <Stack.Screen name="planos" />
               <Stack.Screen
                 name="flow-screen"
