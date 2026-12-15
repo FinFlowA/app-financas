@@ -1,10 +1,10 @@
 # Integração com o Muse
 
-O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas**, lança **compras únicas no cartão** e cria ou encerra **compras fixas no cartão** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
+O Muse (assistente pessoal externo) consulta e altera o FinFlow em nome do dono da conta: lançamentos, cartões e faturas, cadastros, objetivos, parceria e conciliação. Toda escrita exige a confirmação da pessoa. Tudo passa pela Edge Function `muse-ingest`.
+
+A lista do que existe, com exemplo de cada ação, está em [API completa](#api-completa). As seções "Pedido", "Exclusão", "Item de fatura" e "Compra fixa no cartão" descrevem as ações originais, que continuam iguais.
 
 **O FinFlow não é conectado ao Nubank, a nenhum banco nem a agregador bancário por aqui.** Nenhuma credencial bancária passa por esta integração.
-
-Transferências, objetivos, parcelas, receitas e despesas fixas e pagamento de fatura **não** entram por este caminho. Na fatura do cartão, entram a compra única (seção "Item de fatura") e a compra fixa (seção "Compra fixa no cartão"); compra parcelada continua no app e no site.
 
 ## Como funciona
 
@@ -318,6 +318,510 @@ curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/muse-ingest" \
   -d '{"acao":"criar_fatura_fixa","idempotency_key":"muse-2027-01-14-claude-fixa","descricao":"Claude","valor_centavos":11000,"data_inicio":"2027-01-14","cartao_id":4,"categoria_id":106,"origem":"muse","confirmado_pelo_usuario":true}'
 ```
 
+## API completa
+
+Mesmo endpoint, mesmo token, mesmo secret. As ações originais (`criar`, `excluir`, `criar_fatura_item`, `criar_fatura_fixa` e `encerrar_fatura_fixa`) continuam como estão nas seções acima; as demais seguem as regras desta seção.
+
+### Regras gerais
+
+- **Toda escrita** leva `"idempotency_key"`, `"origem": "muse"` e `"confirmado_pelo_usuario": true`. Sem a confirmação, 403 `MUSE_CONFIRMATION_REQUIRED` e nada é gravado.
+- **Leitura** (`consultar_*`) leva só `acao` e os filtros. Não grava nada e não usa chave.
+- Campo desconhecido recusa o pedido (422 `MUSE_UNKNOWN_FIELD`). Campo errado ou ausente: 422 `MUSE_INVALID_<CAMPO>`, por exemplo `MUSE_INVALID_CONTA_ID`.
+- Valores sempre em centavos inteiros; datas em `AAAA-MM-DD`; mês de fatura em `AAAA-MM`. Os ids são números.
+- Nas edições, só mudam os campos enviados, e ao menos um é obrigatório (422 `MUSE_NOTHING_TO_CHANGE`). Enviar `null` limpa o campo quando a tabela diz "aceita `null`".
+- Cada pedido é uma transação: se uma parte falhar, nada é gravado.
+- A mesma chave com o mesmo pedido devolve a mesma resposta, com `"replay": true`. A mesma chave com outro pedido ou outra ação dá 409 `MUSE_IDEMPOTENCY_CONFLICT`.
+- Escrita responde `ok`, os ids e contagens da operação, `recibo_id` e `replay`: 201 em `criar_*` e `convidar_parceiro`, 200 nas demais e nos replays.
+
+### Matriz de funções
+
+Estado: **pronta** = disponível na API. As ações marcadas com ¹ são as originais.
+
+| Função no site | Ação | Estado |
+| --- | --- | --- |
+| **Consultas** | | |
+| Contas com saldo | `consultar_contas` | pronta |
+| Categorias | `consultar_categorias` | pronta |
+| Cartões, limite usado e disponível | `consultar_cartoes` | pronta |
+| Fatura do mês: itens, total, pagamentos, fechamento e vencimento | `consultar_fatura` | pronta |
+| Lista de faturas do cartão | `consultar_faturas` | pronta |
+| Histórico, pendentes, próximos vencimentos e calendário | `consultar_lancamentos` | pronta |
+| Histórico de pagamento de um lançamento | `consultar_historico_pagamento` | pronta |
+| Objetivos (caixinhas) | `consultar_objetivos` | pronta |
+| Rendimentos dos objetivos | `consultar_rendimentos` | pronta |
+| Clientes e fornecedores | `consultar_contatos` | pronta |
+| Empresas (espaços) | `consultar_empresas` | pronta |
+| Parceria, compartilhamentos e decisões da separação | `consultar_parceria` | pronta |
+| Resumo e relatórios do período | `consultar_resumo` | pronta |
+| Notificações | `consultar_notificacoes` | pronta |
+| Plano e uso | `consultar_plano` | pronta |
+| Conciliação: movimentos e transferências a conciliar | `consultar_conciliacao` | pronta |
+| **Lançamentos** | | |
+| Criar receita ou despesa única | `criar`¹ ou `criar_lancamento` | pronta |
+| Criar parcelado ou fixo, com contato, incerto | `criar_lancamento` | pronta |
+| Editar (um ou a série), vincular ou tirar contato, marcar incerto | `editar_lancamento` | pronta |
+| Excluir único | `excluir`¹ ou `excluir_lancamento` | pronta |
+| Excluir da série | `excluir_lancamento` | pronta |
+| Encerrar receita ou despesa fixa | `encerrar_lancamento_fixo` | pronta |
+| Marcar como paga ou recebida, inclusive parcial, com juros ou desconto | `concluir_lancamento` | pronta |
+| Reabrir | `reabrir_lancamento` | pronta |
+| Estornar um pagamento escolhido | `estornar_pagamento` | pronta |
+| Transferir entre contas | `transferir` | pronta |
+| Concluir ou reabrir transferência | `concluir_lancamento`, `reabrir_lancamento` | pronta |
+| **Cartão e fatura** | | |
+| Compra única | `criar_fatura_item`¹ | pronta |
+| Compra parcelada, com fornecedor | `criar_fatura_parcelada` | pronta |
+| Compra fixa | `criar_fatura_fixa`¹ | pronta |
+| Encerrar compra fixa | `encerrar_fatura_fixa`¹ | pronta |
+| Editar compra e fornecedor | `editar_fatura_item` | pronta |
+| Excluir compra | `excluir_fatura_item` | pronta |
+| Pagar fatura (total, parcial ou levando o resto) | `pagar_fatura` | pronta |
+| Estornar pagamento de fatura | `estornar_fatura` | pronta |
+| **Cadastros** | | |
+| Contas | `criar_conta`, `editar_conta`, `arquivar_conta`, `reativar_conta`, `excluir_conta` | pronta |
+| Categorias, com meta e limite mensal | `criar_categoria`, `editar_categoria`, `arquivar_categoria`, `reativar_categoria`, `excluir_categoria` | pronta |
+| Cartões | `criar_cartao`, `editar_cartao`, `arquivar_cartao`, `reativar_cartao`, `excluir_cartao` | pronta |
+| Objetivos | `criar_objetivo`, `editar_objetivo`, `arquivar_objetivo`, `reativar_objetivo`, `excluir_objetivo` | pronta |
+| Aporte e resgate, únicos ou fixos | `movimentar_objetivo` | pronta |
+| Rendimento de um objetivo ou dividido entre vários | `registrar_rendimento` | pronta |
+| Clientes e fornecedores | `criar_contato`, `editar_contato`, `arquivar_contato`, `reativar_contato`, `excluir_contato` | pronta |
+| Empresas | `criar_empresa`, `editar_empresa`, `arquivar_empresa`, `reativar_empresa` | pronta |
+| Mudar conta, categoria, cartão ou objetivo de espaço | `mover_para_espaco` | pronta |
+| **Parceria** | | |
+| Compartilhar ou deixar de compartilhar conta ou objetivo | `compartilhar_recurso` | pronta |
+| Convidar, aceitar, recusar ou cancelar convite | `convidar_parceiro`, `aceitar_convite`, `recusar_convite` | pronta |
+| Encerrar a parceria e decidir o que fica | `dissolver_parceria`, `decidir_conta_da_parceria`, `decidir_objetivo_da_parceria`, `confirmar_resumo_da_parceria` | pronta |
+| **Conciliação** | | |
+| Conciliar com lançamentos existentes | `conciliar_lancamentos` | pronta |
+| Conciliar criando lançamentos | `conciliar_novo` | pronta |
+| Conciliar pagamento de fatura | `conciliar_fatura` | pronta |
+| Ignorar movimentos | `ignorar_movimentos` | pronta |
+| **Outras** | | |
+| Marcar notificação como lida | `marcar_notificacao_lida` | pronta |
+
+Fora da API, com o motivo:
+
+| Função | Por que ficou fora |
+| --- | --- |
+| Entrar, criar conta, senha, e-mail, telefone, verificação em duas etapas | Autenticação: fora do escopo |
+| Excluir a conta do FinFlow | Irreversível e ligada à autenticação; só pela pessoa, no site ou no app |
+| Nome de exibição do perfil | Fica no cadastro de autenticação, não no banco financeiro |
+| Assinatura, pagamento do plano e cupons | Cobrança: fora do escopo (a leitura do plano existe) |
+| Administração | Fora do escopo |
+| Conversa com o Finn | O Muse já é um assistente; cada conversa gastaria a cota de IA da pessoa |
+| Enviar feedback | É mensagem pessoal para a equipe, não função financeira |
+| Avisos no celular, tema, idioma e tour | Preferências de cada aparelho |
+| Exportar relatório em PDF ou planilha | O arquivo é montado na tela; os mesmos números saem em `consultar_resumo` e `consultar_lancamentos` |
+| Ler arquivo CSV ou OFX | O Muse lê o arquivo e manda os movimentos já separados |
+| Aporte **único com data futura** em objetivo | O site grava direto, sem RPC canônica. Pela API: aporte feito (`movimentar_objetivo` com `frequencia` `unica`) ou fixo |
+| Conexão com banco ou agregador | Fora do escopo: nenhuma credencial bancária passa por aqui |
+
+### Consultas
+
+Filtros comuns: `empresa_id` (sem ele, vêm todos os espaços; `null` é só o Pessoal), `incluir_arquivados`, `limite` (1 a 100, padrão 50) e `pagina` (a partir de 1). Só aparece o que a pessoa vê no site: o que é dela e o que o parceiro compartilhou (`"minha": false`).
+
+```json
+{ "acao": "consultar_contas" }
+```
+
+Resposta:
+
+```jsonc
+{
+  "ok": true,
+  "itens": [
+    { "id": 12, "nome": "Nubank", "cor": "#8A05BE", "saldo_centavos": 130000, "saldo_inicial_centavos": 100000,
+      "arquivada": false, "compartilhada": false, "minha": true, "empresa_id": null }
+  ],
+  "saldo_total_centavos": 130000
+}
+```
+
+```json
+{ "acao": "consultar_categorias", "tipo": "despesa", "empresa_id": null }
+```
+
+```json
+{ "acao": "consultar_cartoes", "incluir_arquivados": true }
+```
+
+```json
+{ "acao": "consultar_fatura", "cartao_id": 4, "mes_fatura": "2027-01" }
+```
+
+Resposta: `cartao`, `fechamento`, `vencimento`, `fechada`, `total_centavos`, `em_aberto_centavos`, `paga`, `itens` (com `id`, `grupo_parcela_id`, `parcela_atual`, `total_parcelas`, `fixa`, `pago`) e `pagamentos` (o `transacao_id` é o que `estornar_fatura` usa).
+
+```json
+{ "acao": "consultar_faturas", "cartao_id": 4, "inicio": "2027-01-01", "fim": "2027-12-31" }
+```
+
+Pendentes de janeiro, do vencimento mais próximo ao mais distante:
+
+```json
+{ "acao": "consultar_lancamentos", "status": "pendente", "inicio": "2027-01-01", "fim": "2027-01-31", "ordem": "asc", "limite": 50, "pagina": 1 }
+```
+
+Outros filtros: `transacao_id`, `tipo`, `natureza` (`comum`, `transferencia`, `objetivo`, `pagamento_fatura`), `conta_id`, `categoria_id`, `contato_id`, `texto` e `data` (`vencimento`, o padrão, ou `realizacao`). Resposta: `total` e `itens`; em pagamento parcial, `pago_centavos` e `restante_centavos`.
+
+```json
+{ "acao": "consultar_historico_pagamento", "transacao_id": 901 }
+```
+
+```json
+{ "acao": "consultar_objetivos" }
+```
+
+```json
+{ "acao": "consultar_rendimentos", "objetivo_id": 7, "inicio": "2027-01-01", "fim": "2027-01-31" }
+```
+
+```json
+{ "acao": "consultar_contatos", "empresa_id": 3, "texto": "atacado" }
+```
+
+```json
+{ "acao": "consultar_empresas" }
+```
+
+```json
+{ "acao": "consultar_parceria" }
+```
+
+```json
+{ "acao": "consultar_resumo", "inicio": "2027-01-01", "fim": "2027-01-31" }
+```
+
+Resposta: `receitas_centavos`, `despesas_centavos` e `saldo_centavos` (o que já foi pago ou recebido), `receitas_pendentes_centavos`, `despesas_pendentes_centavos`, `compras_no_cartao_centavos`, `por_categoria` e `por_conta`. É um espaço por vez: sem `empresa_id`, o Pessoal. Transferências, movimentos de objetivo e pagamentos de fatura ficam fora; as compras do cartão entram em `por_categoria` pela data da compra.
+
+```json
+{ "acao": "consultar_notificacoes" }
+```
+
+```json
+{ "acao": "consultar_plano" }
+```
+
+```json
+{ "acao": "consultar_conciliacao" }
+```
+
+### Lançamentos
+
+`frequencia`: `unica` (padrão), `parcelada` (com `parcelas`, 2 a 120), `semanal`, `mensal` ou `anual` (fixas por 5 anos, como no site). Em parcelada, `valor_centavos` é o total; com `"valor_por_parcela": true`, é o de cada parcela. `periodicidade_parcelas` aceita `semanal`, `mensal` (padrão) e `anual`. `data_realizacao` só em `unica`: enviada, o lançamento já nasce pago.
+
+```json
+{ "acao": "criar_lancamento", "idempotency_key": "muse-2027-01-05-aluguel", "tipo": "despesa", "valor_centavos": 150000, "descricao": "Aluguel", "data_vencimento": "2027-01-05", "conta_id": 12, "categoria_id": 34, "frequencia": "mensal", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Resposta (201): `{"ok":true,"transacao_ids":[901,902],"quantidade_itens":60,"recibo_id":"…","replay":false}` (a lista vem com todos os ids).
+
+`alcance`: `este` ou `serie` (os pendentes da série). Na exclusão, também `este_e_proximos`. Em `editar_lancamento`, `contato_id` aceita `null`.
+
+```json
+{ "acao": "editar_lancamento", "idempotency_key": "muse-2027-01-06-editar-901", "transacao_id": 901, "alcance": "serie", "valor_centavos": 155000, "contato_id": 8, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_lancamento", "idempotency_key": "muse-2027-01-06-excluir-902", "transacao_id": 902, "alcance": "este_e_proximos", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Encerrar a fixa remove só o que vence depois de hoje e não foi pago:
+
+```json
+{ "acao": "encerrar_lancamento_fixo", "idempotency_key": "muse-2027-06-20-encerrar-aluguel", "transacao_id": 901, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Marcar receita pendente como recebida. Só `transacao_id` é obrigatório: sem `data_realizacao`, vale hoje; sem `valor_realizado_centavos`, o total. Um valor menor registra pagamento parcial. `juros_centavos` e `desconto_centavos` não vão juntos. `valor_esperado_centavos` é uma trava opcional: se o lançamento tiver outro valor, nada muda (422 `MUSE_TRANSACTION_VALUE_CHANGED`).
+
+```json
+{ "acao": "concluir_lancamento", "idempotency_key": "muse-2027-01-10-recebi-freela", "transacao_id": 910, "data_realizacao": "2027-01-10", "valor_esperado_centavos": 30000, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Resposta (200): `{"ok":true,"transacao_id":910,"pagamento_id":"…","pagamento_transacao_id":910,"pago_centavos":30000,"restante_centavos":0,"recibo_id":"…","replay":false}`.
+
+```json
+{ "acao": "reabrir_lancamento", "idempotency_key": "muse-2027-01-11-reabrir-910", "transacao_id": 910, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+O `pagamento_id` vem de `consultar_historico_pagamento`:
+
+```json
+{ "acao": "estornar_pagamento", "idempotency_key": "muse-2027-01-11-estornar-910", "transacao_id": 910, "pagamento_id": "0b8f1c9e-5a77-4c1e-9a40-2f6d1f0a7b11", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "transferir", "idempotency_key": "muse-2027-01-12-reserva", "conta_origem_id": 12, "conta_destino_id": 15, "valor_centavos": 50000, "descricao": "Reserva", "data_vencimento": "2027-01-12", "data_realizacao": "2027-01-12", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+### Cartão e fatura
+
+```json
+{ "acao": "criar_fatura_parcelada", "idempotency_key": "muse-2026-12-15-geladeira", "descricao": "Geladeira", "valor_centavos": 300000, "parcelas": 10, "data_compra": "2026-12-15", "cartao_id": 4, "categoria_id": 106, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+De 2 a 48 parcelas; aceita `valor_por_parcela` e, em cartão de empresa, `contato_id`. Resposta: `fatura_item_ids`, `grupo_parcela_id`, `quantidade_itens` e `primeiro_mes_fatura`.
+
+```json
+{ "acao": "editar_fatura_item", "idempotency_key": "muse-2026-12-16-editar-338", "fatura_item_id": 338, "alcance": "este", "categoria_id": 107, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Mudam `descricao`, `categoria_id` e `contato_id` (aceita `null`). Valor e data não mudam, como no site: exclua e lance de novo.
+
+```json
+{ "acao": "excluir_fatura_item", "idempotency_key": "muse-2026-12-16-excluir-339", "fatura_item_id": 339, "alcance": "serie", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+`restante`: `total` (padrão; o valor precisa ser o total em aberto), `manter_aberto` (paga uma parte e o resto fica na fatura) ou `proxima_fatura` (leva o resto, com `juros_centavos` ou `juros_percentual`):
+
+```json
+{ "acao": "pagar_fatura", "idempotency_key": "muse-2027-01-10-pagar-nubank", "cartao_id": 4, "mes_fatura": "2027-01", "conta_id": 12, "valor_centavos": 11000, "restante": "total", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Resposta (200): `pagamento_transacao_id`, `pago_centavos`, `restante_centavos`. Para estornar, use esse id:
+
+```json
+{ "acao": "estornar_fatura", "idempotency_key": "muse-2027-01-11-estornar-nubank", "transacao_id": 950, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+### Cadastros
+
+Arquivar, reativar e excluir levam só o id (`conta_id`, `categoria_id`, `cartao_id`, `objetivo_id`, `contato_id` ou `empresa_id`). Excluir algo que já tem movimento arquiva em vez de apagar, como no site: a resposta traz `"excluido": false, "arquivado": true`. Contato com lançamentos não é excluído (422 `MUSE_CONTACT_IN_USE`); empresa só é arquivada.
+
+```json
+{ "acao": "criar_conta", "idempotency_key": "muse-2027-01-02-conta-inter", "nome": "Inter", "saldo_inicial_centavos": 25000, "cor": "#FF7A00", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_conta", "idempotency_key": "muse-2027-01-02-editar-inter", "conta_id": 15, "nome": "Inter PJ", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_conta", "idempotency_key": "muse-2027-01-02-arquivar-inter", "conta_id": 15, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_conta", "idempotency_key": "muse-2027-01-02-reativar-inter", "conta_id": 15, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_conta", "idempotency_key": "muse-2027-01-02-excluir-inter", "conta_id": 15, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+`meta_mensal_centavos` só em categoria de receita e `limite_mensal_centavos` só em despesa; na edição, aceitam `null`.
+
+```json
+{ "acao": "criar_categoria", "idempotency_key": "muse-2027-01-02-cat-pets", "nome": "Pets", "tipo": "despesa", "cor": "#E76F51", "icone": "label", "limite_mensal_centavos": 30000, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_categoria", "idempotency_key": "muse-2027-01-02-cat-pets-limite", "categoria_id": 120, "limite_mensal_centavos": null, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_categoria", "idempotency_key": "muse-2027-01-02-cat-arquivar", "categoria_id": 120, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_categoria", "idempotency_key": "muse-2027-01-02-cat-reativar", "categoria_id": 120, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_categoria", "idempotency_key": "muse-2027-01-02-cat-excluir", "categoria_id": 120, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "criar_cartao", "idempotency_key": "muse-2027-01-02-cartao-inter", "nome": "Inter", "limite_centavos": 500000, "dia_vencimento": 10, "dia_fechamento": 3, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_cartao", "idempotency_key": "muse-2027-01-02-cartao-limite", "cartao_id": 4, "limite_centavos": 600000, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_cartao", "idempotency_key": "muse-2027-01-02-cartao-arquivar", "cartao_id": 4, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_cartao", "idempotency_key": "muse-2027-01-02-cartao-reativar", "cartao_id": 4, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_cartao", "idempotency_key": "muse-2027-01-02-cartao-excluir", "cartao_id": 4, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Objetivos: `data_prazo` aceita `null` na edição.
+
+```json
+{ "acao": "criar_objetivo", "idempotency_key": "muse-2027-01-02-viagem", "nome": "Viagem", "meta_centavos": 500000, "saldo_inicial_centavos": 10000, "data_prazo": "2027-12-01", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_objetivo", "idempotency_key": "muse-2027-01-02-viagem-meta", "objetivo_id": 7, "meta_centavos": 600000, "data_prazo": null, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_objetivo", "idempotency_key": "muse-2027-01-02-viagem-arquivar", "objetivo_id": 7, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_objetivo", "idempotency_key": "muse-2027-01-02-viagem-reativar", "objetivo_id": 7, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_objetivo", "idempotency_key": "muse-2027-01-02-viagem-excluir", "objetivo_id": 7, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+`operacao`: `aporte` ou `resgate`. Em `unica`, `data` é o dia em que foi feito (não pode ser futuro); em `semanal`, `mensal` ou `anual`, a primeira data agendada.
+
+```json
+{ "acao": "movimentar_objetivo", "idempotency_key": "muse-2027-01-03-aporte-viagem", "operacao": "aporte", "objetivo_id": 7, "conta_id": 12, "valor_centavos": 20000, "descricao": "Aporte", "data": "2027-01-03", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Rendimento: informe o saldo real que está no banco. Com vários objetivos, é a soma deles, e o ganho é dividido.
+
+```json
+{ "acao": "registrar_rendimento", "idempotency_key": "muse-2027-01-31-rendimento", "objetivo_ids": [7, 9], "saldo_real_centavos": 81250, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Contatos ficam sempre numa empresa. Na edição, `documento`, `email`, `telefone` e `observacao` aceitam `null`.
+
+```json
+{ "acao": "criar_contato", "idempotency_key": "muse-2027-01-02-atacado", "empresa_id": 3, "tipo": "fornecedor", "nome": "Atacado", "email": "contato@example.com", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_contato", "idempotency_key": "muse-2027-01-02-atacado-fone", "contato_id": 8, "telefone": "11 99999-0000", "email": null, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_contato", "idempotency_key": "muse-2027-01-02-atacado-arq", "contato_id": 8, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_contato", "idempotency_key": "muse-2027-01-02-atacado-rea", "contato_id": 8, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "excluir_contato", "idempotency_key": "muse-2027-01-02-atacado-exc", "contato_id": 8, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "criar_empresa", "idempotency_key": "muse-2027-01-02-loja", "nome": "Loja", "cor": "#34A164", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "editar_empresa", "idempotency_key": "muse-2027-01-02-loja-nome", "empresa_id": 3, "nome": "Loja da esquina", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "arquivar_empresa", "idempotency_key": "muse-2027-01-02-loja-arq", "empresa_id": 3, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "reativar_empresa", "idempotency_key": "muse-2027-01-02-loja-rea", "empresa_id": 3, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+`recurso`: `conta`, `categoria`, `cartao` ou `objetivo`; `empresa_id` `null` devolve ao Pessoal. Um recurso com lançamentos não muda de espaço (422 `MUSE_SPACE_HAS_ENTRIES`).
+
+```json
+{ "acao": "mover_para_espaco", "idempotency_key": "muse-2027-01-02-mover-conta", "recurso": "conta", "recurso_id": 15, "empresa_id": 3, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+### Parceria
+
+O token age só como o dono dele, nunca como o parceiro. Os ids de convite, decisão e resumo vêm de `consultar_parceria`.
+
+```json
+{ "acao": "compartilhar_recurso", "idempotency_key": "muse-2027-01-02-compartilhar", "recurso": "conta", "recurso_id": 15, "compartilhado": true, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "convidar_parceiro", "idempotency_key": "muse-2027-01-02-convite", "email": "pessoa@example.com", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "aceitar_convite", "idempotency_key": "muse-2027-01-02-aceitar", "parceria_id": 5, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Recusa o convite recebido ou cancela o enviado:
+
+```json
+{ "acao": "recusar_convite", "idempotency_key": "muse-2027-01-02-recusar", "parceria_id": 5, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Encerrar a parceria **não tem volta**: o que era compartilhado é separado na hora.
+
+```json
+{ "acao": "dissolver_parceria", "idempotency_key": "muse-2027-01-02-dissolver", "parceria_id": 5, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "decidir_conta_da_parceria", "idempotency_key": "muse-2027-01-02-fica-conta", "decisao_id": 21, "manter": true, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "decidir_objetivo_da_parceria", "idempotency_key": "muse-2027-01-02-fica-meta", "decisao_id": 22, "manter": true, "saldo_centavos": 10000, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "confirmar_resumo_da_parceria", "idempotency_key": "muse-2027-01-02-resumo-visto", "resumo_id": 23, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "marcar_notificacao_lida", "idempotency_key": "muse-2027-01-02-aviso-lido", "notificacao_id": 40, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+### Conciliação
+
+O Muse manda os movimentos do extrato no pedido; o FinFlow não se conecta a banco nenhum. Cada `movimento` tem `data`, `descricao`, `tipo`, `valor_centavos` e, se houver, `id_origem` (o identificador do extrato: `FITID` no OFX ou a coluna de id no CSV). Se o mesmo extrato tiver duas linhas idênticas, mande `"ocorrencia": 2` na segunda. Com a descrição e o `id_origem` iguais aos do arquivo, o movimento conciliado aqui também aparece conciliado quando o extrato é importado no site.
+
+Com um lançamento, concilia o pendente (inclusive em parte), o já concluído, a transferência ou o movimento de objetivo. `excesso_como_juros` aceita valor maior que o do lançamento. Com vários, a soma precisa bater.
+
+```json
+{ "acao": "conciliar_lancamentos", "idempotency_key": "muse-2027-01-10-conc-luz", "conta_id": 12, "movimento": { "data": "2027-01-10", "descricao": "Pagamento de energia", "tipo": "despesa", "valor_centavos": 18990, "id_origem": "65a1f0" }, "transacao_ids": [920], "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Se um lançamento conciliado for reaberto, `consultar_conciliacao` mostra o que falta: mande de novo com o `conciliacao_id` e só o valor que falta.
+
+```json
+{ "acao": "conciliar_novo", "idempotency_key": "muse-2027-01-10-conc-mercado", "conta_id": 12, "movimento": { "data": "2027-01-10", "descricao": "Mercado", "tipo": "despesa", "valor_centavos": 9000 }, "lancamentos": [{ "categoria_id": 34, "descricao": "Mercado", "valor_centavos": 7000 }, { "categoria_id": 35, "descricao": "Farmácia", "valor_centavos": 2000 }], "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+```json
+{ "acao": "conciliar_fatura", "idempotency_key": "muse-2027-01-10-conc-fatura", "conta_id": 12, "movimento": { "data": "2027-01-10", "descricao": "Pagamento de fatura", "tipo": "despesa", "valor_centavos": 11000 }, "cartao_id": 4, "mes_fatura": "2027-01", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Até 100 movimentos por pedido:
+
+```json
+{ "acao": "ignorar_movimentos", "idempotency_key": "muse-2027-01-10-ignorar", "conta_id": 12, "movimentos": [{ "data": "2027-01-10", "descricao": "Aplicação automática", "tipo": "despesa", "valor_centavos": 100 }], "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Com os limites de plano ligados, a conciliação exige o plano Smart ou superior (403 `MUSE_PLAN_REQUIRED`), como no site.
+
+### Erros da API completa
+
+| Status | Códigos |
+| --- | --- |
+| 401 | `MUSE_INVALID_TOKEN` |
+| 403 | `MUSE_CONFIRMATION_REQUIRED`, `MUSE_ACCOUNT_NOT_ALLOWED`, `MUSE_CARD_NOT_ALLOWED`, `MUSE_GOAL_NOT_ALLOWED`, `MUSE_COMPANY_NOT_ALLOWED`, `MUSE_CONTACT_NOT_ALLOWED`, `MUSE_PLAN_REQUIRED`, `MUSE_NOT_ALLOWED` |
+| 404 | `MUSE_TRANSACTION_NOT_FOUND`, `MUSE_INVOICE_ITEM_NOT_FOUND`, `MUSE_CARD_NOT_FOUND`, `MUSE_CONTACT_NOT_FOUND`, `MUSE_COMPANY_NOT_FOUND`, `MUSE_PARTNERSHIP_NOT_FOUND`, `MUSE_RESOURCE_NOT_FOUND`, `MUSE_NOTIFICATION_NOT_FOUND` |
+| 409 | `MUSE_IDEMPOTENCY_CONFLICT` |
+| 422 | `MUSE_INVALID_<CAMPO>`, `MUSE_UNKNOWN_FIELD`, `MUSE_NOTHING_TO_CHANGE` e as regras do FinFlow, por exemplo `MUSE_TRANSACTION_ALREADY_COMPLETED`, `MUSE_PAYMENT_VALUE_MISMATCH`, `MUSE_USE_INVOICE_REVERSAL`. `MUSE_OPERATION_REJECTED`: outra regra recusou o pedido |
+| 429 | `MUSE_LIMIT_REACHED` (tetos de segurança, limites do plano ou 180 ações por hora) |
+| 500 | `MUSE_INTERNAL_ERROR`, sem detalhe. Repita com a mesma chave |
+| 503 | `MUSE_INGEST_DISABLED` |
+
+O que é de outra pessoa responde 403 ou 404, igual ao que não existe.
+
+### Como a API funciona por dentro
+
+A função valida o pedido (`supabase/functions/muse-ingest/api.ts`) e chama `public.muse_executar` ou `public.muse_consultar`, que só o `service_role` pode executar. Elas assumem a identidade do dono do token e o papel `authenticated` dentro da transação, então valem o RLS, as parcerias, os tetos e os limites do plano. As escritas usam as RPCs do site; contatos, empresas e convites, que não têm RPC no FinFlow, usam as mesmas escritas do site, sob RLS. Cada escrita deixa recibo em `private.muse_recibos` e auditoria em `ai_action_audit` (`muse_<ação>`, origem `muse`, com a cópia do que havia antes em edições e exclusões).
+
+**O token vale por quase tudo o que a pessoa faz no FinFlow e não passa pela verificação em duas etapas.** Trate-o como uma senha: guarde só no Muse e troque ao menor sinal de vazamento (seção "Token").
+
+Migration: `supabase/migrations/20261216120000_muse_api_completa.sql`.
+
 ## Teste com curl
 
 ```bash
@@ -331,7 +835,7 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura e a compra fixa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql` e `20261215120000_muse_fatura_fixa.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql` e `20261216120000_muse_api_completa.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch. Antes da migration, ele termina em **falha** e o GitHub manda e-mail: é esperado, porque a branch tem o que produção ainda não tem. Confira no log que só aparecem linhas da migration nova. Falha depois da migration, ou contra a `main`, é divergência de verdade.
 2. Aplicar a migration em produção:
@@ -344,7 +848,8 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 
 ## Testes
 
-- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão, de item de fatura e de compra fixa (criar e encerrar), token por hash, chave de idempotência, payload da RPC e tradução dos erros.
+- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão, de item de fatura e de compra fixa (criar e encerrar), token por hash, chave de idempotência, payload da RPC e tradução dos erros. Na API completa, todo exemplo deste documento é validado, e cada ação precisa ter exemplo aqui, linha na matriz e caso no pgTAP.
+- `supabase/tests/muse_api_completa.test.sql` (pgTAP, no CI): só o `service_role` chama; cada escrita com resultado, replay, conflito de chave e auditoria; saldos depois de receber, pagar em parte, estornar e transferir; fatura paga e estornada; fixa encerrada só no futuro não pago; consultas; pedidos de quem não é o dono; parceria do convite à separação; conciliação.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
 - `supabase/tests/muse_fatura_fixa.test.sql` (pgTAP, no CI): só o `service_role` chama; 60 itens iguais aos de uma fixa criada pelo site; cartão que fecha no dia 6 com cobrança no dia 14; início futuro; replay e conflito; cartão, categoria e fatura recusados; encerrar remove só futuras não pagas; fixa inexistente, de outra pessoa, já encerrada; parcelada recusada; exclusões do site sem mudança.
 - `supabase/tests/muse_item_de_fatura.test.sql` (pgTAP, no CI): só o `service_role` chama; fatura certa antes e depois do fechamento; compra única em aberto; origem e cópia na auditoria; replay sem duplicar; conflito de chave; cartão de outra pessoa; categoria incompatível; data futura; fatura fechada; limite do cartão.
