@@ -648,11 +648,13 @@ begin
     -- faturas fechadas permanecem intactas. Em 'current_and_future', só da
     -- data da cobrança escolhida em diante.
     purchase_date:=case when scope_value='current_and_future' then item_row.data_compra end;
+    -- As parcelas têm todas a mesma data de compra: o mês da fatura separa.
+    invoice_month:=item_row.mes_fatura;
     item_row_fixa:=item_row.descricao like '%(Fixa)%';
     for item_row in
       select i.* from public.fatura_itens i
       where i.user_id=caller and coalesce(i.grupo_parcela_id,i.id)=group_id and not i.pago
-        and (purchase_date is null or i.data_compra>=purchase_date)
+        and (purchase_date is null or (i.data_compra>=purchase_date and i.mes_fatura>=invoice_month))
       order by i.mes_fatura,i.id for update
     loop
       if not private.ai_invoice_is_closed(item_row.mes_fatura,card_row.dia_fechamento) then
