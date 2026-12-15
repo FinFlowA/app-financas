@@ -125,6 +125,51 @@ const base = {
   recusa({ cartao_id: 4 }, 422, "MUSE_UNKNOWN_FIELD", "lançamento não aceita cartao_id");
   equal(core.todayInBrazil(new Date("2026-12-15T01:00:00Z")), "2026-12-14", "hoje é o dia de Brasília");
 
+  // Compra fixa no cartão: criar (o caso real, com início futuro) e encerrar.
+  const fixa = {
+    acao: "criar_fatura_fixa", idempotency_key: "muse-2027-01-14-claude-fixa", descricao: "Claude", valor_centavos: 11000,
+    data_inicio: "2027-01-14", cartao_id: 4, categoria_id: 106, origem: "muse", confirmado_pelo_usuario: true,
+  };
+  equal(core.museAction(fixa), "criar_fatura_fixa", "acao criar_fatura_fixa");
+  equal(core.museAction({ acao: "encerrar_fatura_fixa" }), "encerrar_fatura_fixa", "acao encerrar_fatura_fixa");
+  equal(core.validateMuseRecurringItem(fixa), { ok: true, value: {
+    idempotencyKey: "muse-2027-01-14-claude-fixa", descricao: "Claude", valorCentavos: 11000, cartaoId: 4, categoriaId: 106, dataInicio: "2027-01-14",
+  } }, "fixa válida");
+  assert(core.validateMuseRecurringItem({ ...fixa, data_inicio: "2099-01-14" }).ok, "início futuro é aceito");
+  const recusaFixa = (patch, status, code, label) => {
+    const result = core.validateMuseRecurringItem({ ...fixa, ...patch });
+    assert(!result.ok && result.status === status && result.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(result)}`);
+  };
+  recusaFixa({ confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "fixa sem confirmação");
+  recusaFixa({ data_inicio: "2027-02-30" }, 422, "MUSE_INVALID_START_DATE", "data impossível na fixa");
+  recusaFixa({ data_inicio: undefined }, 422, "MUSE_INVALID_START_DATE", "fixa sem data");
+  recusaFixa({ data_compra: "2027-01-14" }, 422, "MUSE_UNKNOWN_FIELD", "data_compra não é da fixa");
+  recusaFixa({ mes_fatura: "2027-02" }, 422, "MUSE_UNKNOWN_FIELD", "mes_fatura não vem do cliente na fixa");
+  recusaFixa({ recurrence_count: 12 }, 422, "MUSE_UNKNOWN_FIELD", "quantidade de meses não vem do cliente");
+  recusaFixa({ descricao: "Claude (Fixa)" }, 422, "MUSE_INVALID_DESCRIPTION", "(Fixa) é acrescentado pelo banco");
+  recusaFixa({ descricao: "x".repeat(101) }, 422, "MUSE_INVALID_DESCRIPTION", "descrição longa na fixa");
+  recusaFixa({ descricao: "Claude [x]" }, 422, "MUSE_INVALID_DESCRIPTION", "marcador na descrição da fixa");
+  recusaFixa({ valor_centavos: 0 }, 422, "MUSE_INVALID_VALUE", "fixa com valor zero");
+  recusaFixa({ valor_centavos: 110.5 }, 422, "MUSE_INVALID_VALUE", "centavos fracionados na fixa");
+  recusaFixa({ cartao_id: 0 }, 422, "MUSE_INVALID_CARD", "cartão inválido na fixa");
+  recusaFixa({ categoria_id: null }, 422, "MUSE_INVALID_CATEGORY", "categoria inválida na fixa");
+  recusaFixa({ origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", "origem diferente na fixa");
+  recusaFixa({ idempotency_key: "x" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", "chave curta na fixa");
+
+  const fim = { acao: "encerrar_fatura_fixa", idempotency_key: "muse-2027-06-20-encerrar-claude", grupo_parcela_id: 400, origem: "muse", confirmado_pelo_usuario: true };
+  equal(core.validateMuseEndRecurring(fim), { ok: true, value: { idempotencyKey: "muse-2027-06-20-encerrar-claude", grupoParcelaId: 400 } }, "encerramento válido");
+  assert([...Object.keys(fixa), ...Object.keys(fim)].every((campo) => core.MUSE_FIELDS.includes(campo)), "o leitor do corpo deixa passar os campos da fixa");
+  const recusaFim = (patch, status, code, label) => {
+    const result = core.validateMuseEndRecurring({ ...fim, ...patch });
+    assert(!result.ok && result.status === status && result.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(result)}`);
+  };
+  recusaFim({ confirmado_pelo_usuario: undefined }, 403, "MUSE_CONFIRMATION_REQUIRED", "encerramento sem confirmação");
+  recusaFim({ grupo_parcela_id: 0 }, 422, "MUSE_INVALID_GROUP_ID", "grupo zero");
+  recusaFim({ grupo_parcela_id: "400" }, 422, "MUSE_INVALID_GROUP_ID", "grupo como texto");
+  recusaFim({ valor_centavos: 1 }, 422, "MUSE_UNKNOWN_FIELD", "campo extra no encerramento");
+  recusaFim({ origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", "origem diferente no encerramento");
+  recusaFim({ idempotency_key: "x" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", "chave curta no encerramento");
+
   // Token: só o hash fica no secret; token errado, curto ou de outro formato não passa.
   const token = crypto.randomBytes(32).toString("base64url");
   const hash = crypto.createHash("sha256").update(token).digest("hex");
@@ -151,6 +196,7 @@ const base = {
     ["MUSE_DELETE_NOT_SUPPORTED", 422], ["AI_USE_INVOICE_REVERSAL", 422],
     ["AI_CARD_NOT_FOUND", 403], ["AI_CARD_LIMIT_EXCEEDED", 422], ["AI_INVOICE_CLOSED", 422],
     ["MUSE_FUTURE_PURCHASE_DATE", 422], ["FINFLOW_ESPACO_DIFERENTE", 422],
+    ["MUSE_RECURRENCE_NOT_FOUND", 404], ["MUSE_RECURRENCE_NOT_SUPPORTED", 422], ["MUSE_RECURRENCE_ALREADY_ENDED", 422], ["AI_NO_OPEN_CARD_PURCHASES", 422],
   ];
   for (const [mensagem, status] of mapa) equal(core.mapDatabaseError(mensagem).status, status, `erro ${mensagem}`);
 
@@ -183,6 +229,18 @@ const base = {
   assert(/REVOKE ALL ON FUNCTION "public"\."muse_create_invoice_item"[^;]*FROM "anon", "authenticated"/.test(itemSql), "anon e authenticated não chamam a criação de item");
   assert(/GRANT EXECUTE ON FUNCTION "public"\."muse_create_invoice_item"[^;]*TO "service_role"/.test(itemSql), "só o service_role cria item");
   assert(itemSql.includes("-- Reverter:"), "migration do item com Reverter");
+
+  const fixaSql = read("supabase/migrations/20261215120000_muse_fatura_fixa.sql");
+  const funcoesFixa = { muse_create_recurring_invoice_item: "create_card_purchase", muse_end_recurring_invoice_item: "delete_card_purchase" };
+  for (const [funcao, acao] of Object.entries(funcoesFixa)) {
+    assert(index.includes(`adminClient().rpc("${funcao}"`), `${funcao} é chamada pela função`);
+    const corpo = fixaSql.slice(fixaSql.indexOf(`FUNCTION "public"."${funcao}"`)).split("$$;")[0];
+    assert(new RegExp(`public\\.execute_manual_financial_action\\(\\s*'${acao}'`).test(corpo), `${funcao} usa a RPC canônica ${acao}`);
+    assert(!/(insert into|update|delete from) public\.fatura_itens/i.test(corpo), `${funcao} sem DML direto em fatura_itens`);
+    assert(new RegExp(`REVOKE ALL ON FUNCTION "public"\\."${funcao}"[^;]*FROM "anon", "authenticated"`).test(fixaSql), `anon e authenticated não chamam ${funcao}`);
+    assert(new RegExp(`GRANT EXECUTE ON FUNCTION "public"\\."${funcao}"[^;]*TO "service_role"`).test(fixaSql), `só o service_role chama ${funcao}`);
+  }
+  assert(fixaSql.includes("-- Reverter:"), "migration da fixa com Reverter");
 
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("Muse ingest tests passed.");

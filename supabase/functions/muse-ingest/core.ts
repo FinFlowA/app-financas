@@ -1,10 +1,11 @@
 // Regras puras da ingestão do Muse (sem Deno nem rede), testadas em
 // scripts/run-muse-ingest-tests.cjs.
 //
-// O Muse cria ou exclui receita ou despesa ÚNICA e lança compra ÚNICA no
-// cartão, sempre com confirmação do dono da conta. Transferências, objetivos,
-// parcelas, fixas e pagamento de fatura não entram por aqui. Sem "acao", o
-// pedido é de criação de lançamento (formato original).
+// O Muse cria ou exclui receita ou despesa ÚNICA, lança compra ÚNICA no cartão
+// e cria ou encerra compra FIXA no cartão, sempre com confirmação do dono da
+// conta. Transferências, objetivos, parcelas, lançamentos fixos e pagamento de
+// fatura não entram por aqui. Sem "acao", o pedido é de criação de lançamento
+// (formato original).
 
 export type MuseTransaction = {
   idempotencyKey: string;
@@ -53,15 +54,34 @@ export const MUSE_INVOICE_ITEM_FIELDS = [
   "confirmado_pelo_usuario",
 ] as const;
 
+/** Campos aceitos na compra fixa. A quantidade de meses é a do site. */
+export const MUSE_RECURRING_ITEM_FIELDS = [
+  "acao",
+  "idempotency_key",
+  "descricao",
+  "valor_centavos",
+  "data_inicio",
+  "cartao_id",
+  "categoria_id",
+  "origem",
+  "confirmado_pelo_usuario",
+] as const;
+
+/** Campos aceitos no encerramento da compra fixa. */
+export const MUSE_END_RECURRING_FIELDS = ["acao", "idempotency_key", "grupo_parcela_id", "origem", "confirmado_pelo_usuario"] as const;
+
 /** Todos os campos que o leitor do corpo deixa passar; cada ação confere os seus. */
-export const MUSE_FIELDS = [...new Set([...MUSE_CREATE_FIELDS, ...MUSE_DELETE_FIELDS, ...MUSE_INVOICE_ITEM_FIELDS])];
+export const MUSE_FIELDS = [...new Set([
+  ...MUSE_CREATE_FIELDS, ...MUSE_DELETE_FIELDS, ...MUSE_INVOICE_ITEM_FIELDS, ...MUSE_RECURRING_ITEM_FIELDS, ...MUSE_END_RECURRING_FIELDS,
+])];
 
-export type MuseAction = "criar" | "excluir" | "criar_fatura_item";
+const MUSE_ACTIONS = ["criar", "excluir", "criar_fatura_item", "criar_fatura_fixa", "encerrar_fatura_fixa"] as const;
+export type MuseAction = (typeof MUSE_ACTIONS)[number];
 
-/** Ação do pedido: "criar" (padrão, quando não vem), "excluir" ou "criar_fatura_item". */
+/** Ação do pedido; sem "acao", é "criar". */
 export function museAction(body: Record<string, unknown>): MuseAction | null {
   const acao = body.acao ?? "criar";
-  return acao === "criar" || acao === "excluir" || acao === "criar_fatura_item" ? acao : null;
+  return MUSE_ACTIONS.find((item) => item === acao) ?? null;
 }
 
 export type MuseDeletion = { idempotencyKey: string; transacaoId: number };
@@ -76,6 +96,12 @@ export type MuseInvoiceItem = {
   categoriaId: number;
 };
 export type MuseInvoiceItemValidation = { ok: true; value: MuseInvoiceItem } | MuseFailure;
+
+export type MuseRecurringItem = Omit<MuseInvoiceItem, "dataCompra"> & { dataInicio: string };
+export type MuseRecurringItemValidation = { ok: true; value: MuseRecurringItem } | MuseFailure;
+
+export type MuseEndRecurring = { idempotencyKey: string; grupoParcelaId: number };
+export type MuseEndRecurringValidation = { ok: true; value: MuseEndRecurring } | MuseFailure;
 
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,119}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -194,6 +220,39 @@ export function validateMuseInvoiceItem(body: Record<string, unknown>, today = t
   };
 }
 
+/** Valida a compra fixa no cartão. A primeira cobrança pode ser futura. */
+export function validateMuseRecurringItem(body: Record<string, unknown>): MuseRecurringItemValidation {
+  const extra = Object.keys(body).filter((key) => !(MUSE_RECURRING_ITEM_FIELDS as readonly string[]).includes(key));
+  if (extra.length) return fail(422, "MUSE_UNKNOWN_FIELD");
+  if (body.acao !== "criar_fatura_fixa") return fail(422, "MUSE_INVALID_ACTION");
+  if (body.confirmado_pelo_usuario !== true) return fail(403, "MUSE_CONFIRMATION_REQUIRED");
+  if (!validDate(body.data_inicio)) return fail(422, "MUSE_INVALID_START_DATE");
+  // O banco acrescenta "(Fixa)"; mandado junto, ficaria repetido.
+  if (typeof body.descricao === "string" && /\(fixa\)/i.test(body.descricao)) return fail(422, "MUSE_INVALID_DESCRIPTION");
+  const { data_inicio: dataInicio, ...campos } = body;
+  // Os demais campos seguem as regras do item único.
+  const item = validateMuseInvoiceItem({ ...campos, acao: "criar_fatura_item", data_compra: dataInicio }, dataInicio);
+  if (!item.ok) return item;
+  const { dataCompra, ...value } = item.value;
+  return { ok: true, value: { ...value, dataInicio: dataCompra } };
+}
+
+/** Valida o encerramento da compra fixa antes de qualquer escrita. */
+export function validateMuseEndRecurring(body: Record<string, unknown>): MuseEndRecurringValidation {
+  const extra = Object.keys(body).filter((key) => !(MUSE_END_RECURRING_FIELDS as readonly string[]).includes(key));
+  if (extra.length) return fail(422, "MUSE_UNKNOWN_FIELD");
+  if (body.acao !== "encerrar_fatura_fixa") return fail(422, "MUSE_INVALID_ACTION");
+  // Sem confirmação explícita do dono, nada é apagado.
+  if (body.confirmado_pelo_usuario !== true) return fail(403, "MUSE_CONFIRMATION_REQUIRED");
+  if (body.origem !== undefined && body.origem !== "muse") return fail(422, "MUSE_INVALID_ORIGIN");
+  if (typeof body.idempotency_key !== "string" || !IDEMPOTENCY_PATTERN.test(body.idempotency_key)) {
+    return fail(422, "MUSE_INVALID_IDEMPOTENCY_KEY");
+  }
+  const grupoParcelaId = typeof body.grupo_parcela_id === "number" ? positiveId(body.grupo_parcela_id) : null;
+  if (!grupoParcelaId) return fail(422, "MUSE_INVALID_GROUP_ID");
+  return { ok: true, value: { idempotencyKey: body.idempotency_key, grupoParcelaId } };
+}
+
 /** Payload da RPC canônica `create_transaction` (o mesmo formato do site). */
 export function rpcPayload(transaction: MuseTransaction): Record<string, unknown> {
   const pago = transaction.dataRealizacao !== null;
@@ -277,6 +336,9 @@ export function mapDatabaseError(message: string): MuseFailure {
   if (/FINFLOW_TETO_SEGURANCA|OFFLINE_RATE_LIMITED|AI_SAFETY_LIMIT_REACHED|AI_PLAN_RESOURCE_LIMIT|AI_DAILY_QUOTA_EXCEEDED|plan limit reached/i.test(text)) {
     return fail(429, "MUSE_LIMIT_REACHED");
   }
+  if (/MUSE_RECURRENCE_NOT_FOUND|AI_CARD_PURCHASE_NOT_FOUND/.test(text)) return fail(404, "MUSE_RECURRENCE_NOT_FOUND");
+  if (/MUSE_RECURRENCE_NOT_SUPPORTED/.test(text)) return fail(422, "MUSE_RECURRENCE_NOT_SUPPORTED");
+  if (/MUSE_RECURRENCE_ALREADY_ENDED|AI_NO_OPEN_CARD_PURCHASES/.test(text)) return fail(422, "MUSE_RECURRENCE_ALREADY_ENDED");
   if (/AI_CARD_NOT_FOUND/.test(text)) return fail(403, "MUSE_CARD_NOT_ALLOWED");
   if (/AI_CARD_LIMIT_EXCEEDED/.test(text)) return fail(422, "MUSE_CARD_LIMIT_EXCEEDED");
   if (/AI_INVOICE_CLOSED/.test(text)) return fail(422, "MUSE_INVOICE_CLOSED");
