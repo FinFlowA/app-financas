@@ -25,8 +25,8 @@ Migration: `supabase/migrations/20261209120000_ingestao_muse.sql`.
 Qualquer pessoa conecta o Muse sozinha, em **Configurações → Conectar o Muse**:
 
 1. Escolhe a permissão, **Só consultar** ou **Consultar e alterar**, e confirma a senha (e o código, se usar a verificação em duas etapas).
-2. Copia o texto de conexão, com o endereço, o token e as instruções. Ele aparece uma única vez.
-3. Cola o texto numa conversa com o Muse.
+2. Copia o texto de conexão, com o endereço e as instruções, e cola numa conversa com o Muse. O texto não leva a chave.
+3. Copia a chave (o token `ffm_...`, mostrado uma única vez) e cola no campo seguro "Chave da API" que o Muse abre. A chave não deve passar pela conversa: o Muse recusa.
 4. Pergunta os saldos, para testar.
 
 Na mesma tela ficam as conexões ativas, com o último uso, e o botão **Desconectar**, que vale na hora. São até 3 conexões por pessoa.

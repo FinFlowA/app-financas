@@ -171,9 +171,9 @@ function testarConexao(index) {
   const token = `ffm_${crypto.randomBytes(32).toString("base64url")}`;
   assert(core.isMuseConnectionToken(token), "token da tela é reconhecido");
   for (const outro of ["", "ffm_curto", token.slice(4), `${token}x`, `${token} `]) assert(!core.isMuseConnectionToken(outro), `token fora do formato: ${outro}`);
-  const completo = textoDeConexao("https://exemplo.supabase.co/", token, "completa");
-  assert(completo.includes("https://exemplo.supabase.co/functions/v1/muse-ingest\n") && completo.includes(token), "texto traz endereço e token");
-  assert(completo.includes("confirmado_pelo_usuario") && !textoDeConexao("https://x", token, "leitura").includes("confirmado_pelo_usuario"), "só o acesso completo fala em gravar");
+  const completo = textoDeConexao("https://exemplo.supabase.co/", "completa");
+  assert(completo.includes("https://exemplo.supabase.co/functions/v1/muse-ingest\n") && !completo.includes("ffm_") && completo.includes("campo seguro"), "texto traz o endereço e nunca a chave");
+  assert(completo.includes("confirmado_pelo_usuario") && !textoDeConexao("https://x", "leitura").includes("confirmado_pelo_usuario"), "só o acesso completo fala em gravar");
   assert(mensagemErroMuse("AUTH_STEP_UP_REQUIRED").includes("senha"), "erro de senha expirada");
   // Permissão de leitura barra qualquer escrita, antiga ou nova, antes da validação.
   const trava = index.indexOf('"MUSE_READ_ONLY_TOKEN"');

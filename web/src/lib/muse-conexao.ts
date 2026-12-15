@@ -19,32 +19,34 @@ export const MUSE_PERMISSOES: { valor: MusePermissao; titulo: string; descricao:
 
 export const MUSE_PASSOS = [
   "Escolha o que o Muse pode fazer e confirme sua senha.",
-  "Copie o texto de conexão que aparece aqui. Ele é mostrado uma única vez.",
-  "Abra uma conversa com o Muse, cole o texto e envie.",
+  "Copie o texto de conexão, cole numa conversa com o Muse e envie. Ele não contém a chave.",
+  "O Muse abre um campo seguro pedindo a “Chave da API”. Copie a chave aqui e cole só nesse campo, nunca na conversa.",
   "Peça: “Quais são os saldos das minhas contas no FinFlow?”. Se ele responder, está conectado.",
 ];
 
 const DOCUMENTACAO = "https://raw.githubusercontent.com/FinFlowA/app-financas/main/docs/INTEGRACAO_MUSE.md";
 
-/** Mensagem pronta para colar na conversa com o Muse. */
-export function textoDeConexao(supabaseUrl: string, token: string, permissao: MusePermissao): string {
+/** Mensagem pronta para a conversa com o Muse. Nunca leva o token: o Muse recusa chave enviada no chat e a pede num campo seguro. */
+export function textoDeConexao(supabaseUrl: string, permissao: MusePermissao): string {
   return [
-    "Quero conectar você ao meu FinFlow, meu aplicativo de finanças. Guarde estes dados e use-os quando eu pedir algo sobre minhas finanças.",
+    "Quero conectar você ao meu FinFlow, meu aplicativo de finanças. Crie um conector personalizado chamado \"FinFlow\" e use-o quando eu pedir algo sobre minhas finanças.",
     "",
     `Endereço: ${supabaseUrl.replace(/\/+$/, "")}/functions/v1/muse-ingest`,
-    `Token: ${token}`,
+    "Autenticação: chave da API, enviada como Bearer token",
     `Permissão: ${permissao === "completa" ? "consultar e alterar" : "só consultar"}`,
     "",
+    "Abra o campo seguro para eu colar a chave da API. Não vou enviar a chave nesta conversa e você não deve pedi-la aqui.",
+    "",
     "Como usar:",
-    "1. Faça POST com os cabeçalhos \"Authorization: Bearer <token>\" e \"Content-Type: application/json\" e o pedido em JSON.",
+    "1. Faça POST com os cabeçalhos \"Authorization: Bearer <chave da API>\" e \"Content-Type: application/json\" e o pedido em JSON.",
     `2. Leia a lista de ações, com exemplos, na seção "API completa" de ${DOCUMENTACAO}`,
-    "3. Para testar agora, envie {\"acao\":\"consultar_contas\"} e me diga os saldos.",
+    "3. Depois que eu colar a chave, teste: envie {\"acao\":\"consultar_contas\"} e me diga os saldos.",
     ...(permissao === "completa" ? [
       "4. Antes de criar, alterar, pagar ou excluir qualquer coisa, mostre o que vai fazer e espere eu confirmar. Só então envie \"confirmado_pelo_usuario\": true.",
       "5. Use uma \"idempotency_key\" nova para cada operação e repita a mesma só se precisar reenviar o mesmo pedido.",
-    ] : ["4. Este token só aceita as ações que começam com \"consultar_\"."]),
+    ] : ["4. Esta conexão só aceita as ações que começam com \"consultar_\"."]),
     "",
-    "O token é como uma senha: não o mostre em respostas, não o envie a nenhum outro endereço nem o compartilhe com ninguém.",
+    "A chave é como uma senha: não a mostre em respostas nem a envie a nenhum outro endereço.",
   ].join("\n");
 }
 
