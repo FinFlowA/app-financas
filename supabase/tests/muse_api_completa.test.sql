@@ -319,7 +319,7 @@ from (values
   ('excluir_lancamento', 'transaction_id', pg_temp.r('aluguel', 'transaction_ids.0'), '{"series_scope":"one"}', '{}', 'MUSE_TRANSACTION_NOT_FOUND'),
   ('concluir_lancamento', 'x', pg_temp.r('aluguel', 'transaction_ids.0'), '{}', '{}', 'MUSE_TRANSACTION_NOT_FOUND'),
   ('excluir_fatura_item', 'purchase_id', pg_temp.r('parcelada', 'purchase_ids.0'), '{"series_scope":"one"}', '{}', 'MUSE_INVOICE_ITEM_NOT_FOUND'),
-  ('estornar_fatura', 'transaction_id', pg_temp.r('conc_fatura', 'payment_transaction_id'), '{}', '{}', 'NOT_FOUND'),
+  ('estornar_fatura', 'transaction_id', pg_temp.r('conc_fatura', 'transaction_id'), '{}', '{}', 'NOT_FOUND'),
   ('editar_empresa', 'x', pg_temp.r('empresa'), '{}', '{"nome":"x"}', 'MUSE_COMPANY_NOT_FOUND'),
   ('compartilhar_recurso', 'x', pg_temp.r('corrente'), '{}', '{"recurso":"conta","compartilhado":true}', 'MUSE_RESOURCE_NOT_FOUND'),
   ('mover_para_espaco', 'x', pg_temp.r('corrente'), '{}', '{"recurso":"conta","empresa_id":null}', 'FINFLOW_RECURSO_NAO_ENCONTRADO')
