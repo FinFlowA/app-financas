@@ -19,8 +19,14 @@
 -- também é reservada em private.offline_action_receipts, o que impede o uso
 -- dela nas ações antigas do Muse e conta no mesmo teto de ações por hora.
 --
--- Auditoria: ai_action_audit, action_type 'muse_' + ação, com o pedido, a
--- origem 'muse' e, em edição, exclusão e encerramento, a cópia do que havia.
+-- Auditoria: ai_action_audit, action_type 'muse_' + ação, com o pedido e a
+-- origem 'muse'. Em edição, exclusão e encerramento, a cópia do que havia fica
+-- em muse_recibos.antes (uma série inteira não cabe na auditoria, que tem teto
+-- de 16 KB por linha).
+--
+-- Corrige também public.get_my_plan_usage, que falhava sempre por usar
+-- pg_catalog.current_date (inexistente). Nenhuma tela a usava; a consulta do
+-- plano usa. Só essa palavra muda.
 --
 -- Reverter: drop function public.muse_consultar(uuid, text, jsonb);
 -- drop function public.muse_executar(uuid, text, jsonb, uuid);
@@ -30,7 +36,8 @@
 -- drop table private.muse_recibos.
 -- Nada disso apaga dados financeiros. ATENÇÃO: sem muse_recibos, repetir um
 -- pedido antigo depois de reaplicar a migration dá conflito em vez de devolver
--- o recibo; e as linhas 'muse_%' de ai_action_audit são o único registro da
+-- o recibo, e a cópia do que foi editado ou excluído se perde: exporte a tabela
+-- antes; as linhas 'muse_%' de ai_action_audit são o único registro da
 -- origem dessas operações: não as apague.
 
 CREATE TABLE IF NOT EXISTS "private"."muse_recibos" (
@@ -40,6 +47,7 @@ CREATE TABLE IF NOT EXISTS "private"."muse_recibos" (
     "acao" "text" NOT NULL,
     "pedido_hash" "text" NOT NULL,
     "resultado" "jsonb" NOT NULL,
+    "antes" "jsonb",
     "criado_em" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
     CONSTRAINT "muse_recibos_pkey" PRIMARY KEY ("user_id", "idempotency_key")
 );
@@ -92,7 +100,7 @@ begin
       raise exception using errcode = 'P0001', message = 'OFFLINE_IDEMPOTENCY_CONFLICT';
     end if;
     insert into public.ai_action_audit (user_id, action_type, event_type, payload_snapshot, result, idempotency_key)
-    values (p_user_id, 'muse_' || p_acao, 'replayed', p_dados || '{"origem":"muse"}'::jsonb, recibo.resultado, p_key::text);
+    values (p_user_id, 'muse_' || p_acao, 'replayed', '{"origem":"muse"}'::jsonb, pg_catalog.jsonb_build_object('recibo_id', recibo.id), p_key::text);
     return pg_catalog.jsonb_build_object('ok', true, 'replayed', true, 'receipt_id', recibo.id, 'resultado', recibo.resultado);
   end if;
   if exists (select 1 from private.offline_action_receipts r where r.user_id = p_user_id and r.idempotency_key = p_key) then
@@ -118,15 +126,18 @@ declare
   hash text := pg_catalog.encode(extensions.digest(pg_catalog.convert_to(p_dados::text, 'UTF8'), 'sha256'), 'hex');
   recibo uuid;
 begin
-  insert into private.muse_recibos (user_id, idempotency_key, acao, pedido_hash, resultado)
-  values (p_user_id, p_key, p_acao, hash, p_resultado) returning id into recibo;
+  insert into private.muse_recibos (user_id, idempotency_key, acao, pedido_hash, resultado, antes)
+  values (p_user_id, p_key, p_acao, hash, p_resultado, p_copia) returning id into recibo;
   -- Reserva a chave também para as ações antigas do Muse.
   insert into private.offline_action_receipts (user_id, idempotency_key, action_type, payload_hash, result, client_created_at)
   values (p_user_id, p_key, 'muse_' || p_acao, hash, '{}'::jsonb, pg_catalog.clock_timestamp())
   on conflict (user_id, idempotency_key) do nothing;
   insert into public.ai_action_audit (user_id, action_type, event_type, payload_snapshot, result, idempotency_key)
   values (p_user_id, 'muse_' || p_acao, 'succeeded',
-    p_dados || pg_catalog.jsonb_build_object('origem', 'muse', 'antes', p_copia), p_resultado, p_key::text);
+    -- Pedido grande (extrato com muitos movimentos) passa do teto da auditoria.
+    case when pg_catalog.octet_length(p_dados::text) <= 12000 then p_dados else '{}'::jsonb end
+      || pg_catalog.jsonb_build_object('origem', 'muse', 'recibo_id', recibo),
+    case when pg_catalog.octet_length(p_resultado::text) <= 30000 then p_resultado end, p_key::text);
   return recibo;
 end;
 $$;
@@ -883,3 +894,27 @@ ALTER FUNCTION "public"."muse_consultar"("uuid", "text", "jsonb") OWNER TO "post
 COMMENT ON FUNCTION "public"."muse_consultar"("uuid", "text", "jsonb") IS 'Leituras do Muse como o dono do token, com RLS. Não grava nada. Só o service_role (Edge Function muse-ingest) pode chamar.';
 REVOKE ALL ON FUNCTION "public"."muse_consultar"("uuid", "text", "jsonb") FROM PUBLIC, "anon", "authenticated";
 GRANT EXECUTE ON FUNCTION "public"."muse_consultar"("uuid", "text", "jsonb") TO "service_role";
+
+
+CREATE OR REPLACE FUNCTION "public"."get_my_plan_usage"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare caller uuid := auth.uid(); plan_name text; month_start date := pg_catalog.date_trunc('month', current_date)::date;
+begin
+  if caller is null then raise exception using errcode = '42501', message = 'authentication required'; end if;
+  plan_name := private.finflow_plan_for_user(caller);
+  return pg_catalog.jsonb_build_object(
+    'plan', plan_name,
+    'limits', case plan_name when 'premium' then pg_catalog.jsonb_build_object('transactions',null,'accounts',null,'cards',null,'goals',null,'categories_per_type',null)
+      when 'smart' then pg_catalog.jsonb_build_object('transactions',150,'accounts',5,'cards',3,'goals',3,'categories_per_type',14)
+      else pg_catalog.jsonb_build_object('transactions',40,'accounts',2,'cards',1,'goals',1,'categories_per_type',7) end,
+    'usage', pg_catalog.jsonb_build_object(
+      'transactions', (select pg_catalog.count(*) from public.transacoes t where t.user_id=caller and t.transacao_pai_id is null and coalesce(t.descricao,'') not like '%[PagFatura:%' and t.data_vencimento >= month_start and t.data_vencimento < month_start + interval '1 month') + (select pg_catalog.count(*) from public.fatura_itens i where i.user_id=caller and i.categoria_id is not null and i.mes_fatura=pg_catalog.to_char(month_start,'YYYY-MM')),
+      'accounts', private.finflow_account_usage(caller),
+      'cards', (select pg_catalog.count(*) from public.cartoes c where c.user_id=caller and coalesce(c.ativo,true)),
+      'goals', (select pg_catalog.count(*) from public.caixinhas g where g.user_id=caller and not coalesce(g.arquivado,false))
+    ));
+end;
+$$;
+ALTER FUNCTION "public"."get_my_plan_usage"() OWNER TO "postgres";

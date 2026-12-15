@@ -816,7 +816,7 @@ O que é de outra pessoa responde 403 ou 404, igual ao que não existe.
 
 ### Como a API funciona por dentro
 
-A função valida o pedido (`supabase/functions/muse-ingest/api.ts`) e chama `public.muse_executar` ou `public.muse_consultar`, que só o `service_role` pode executar. Elas assumem a identidade do dono do token e o papel `authenticated` dentro da transação, então valem o RLS, as parcerias, os tetos e os limites do plano. As escritas usam as RPCs do site; contatos, empresas e convites, que não têm RPC no FinFlow, usam as mesmas escritas do site, sob RLS. Cada escrita deixa recibo em `private.muse_recibos` e auditoria em `ai_action_audit` (`muse_<ação>`, origem `muse`, com a cópia do que havia antes em edições e exclusões).
+A função valida o pedido (`supabase/functions/muse-ingest/api.ts`) e chama `public.muse_executar` ou `public.muse_consultar`, que só o `service_role` pode executar. Elas assumem a identidade do dono do token e o papel `authenticated` dentro da transação, então valem o RLS, as parcerias, os tetos e os limites do plano. As escritas usam as RPCs do site; contatos, empresas e convites, que não têm RPC no FinFlow, usam as mesmas escritas do site, sob RLS. Cada escrita deixa auditoria em `ai_action_audit` (`muse_<ação>`, origem `muse`) e recibo em `private.muse_recibos`, com a cópia do que havia antes em edições e exclusões.
 
 **O token vale por quase tudo o que a pessoa faz no FinFlow e não passa pela verificação em duas etapas.** Trate-o como uma senha: guarde só no Muse e troque ao menor sinal de vazamento (seção "Token").
 

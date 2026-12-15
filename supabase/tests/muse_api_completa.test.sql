@@ -117,7 +117,7 @@ select pg_temp.prova('editar_conta', 'e1', 'editar_conta', jsonb_build_object('i
   jsonb_build_object('account_id', pg_temp.r('corrente'), 'field', 'name', 'new_value', 'Nubank'),
   jsonb_build_object('account_id', pg_temp.r('corrente'), 'field', 'color', 'new_value', '#112233'))));
 select is((select nome || cor from public.contas where id = pg_temp.r('corrente')), 'Nubank#112233', 'Edição com dois campos, de uma vez');
-select is((select payload_snapshot #>> '{antes,nome}' from public.ai_action_audit where action_type = 'muse_editar_conta' and event_type = 'succeeded'), 'Corrente', 'A auditoria guarda como era antes');
+select is((select antes ->> 'nome' from private.muse_recibos where acao = 'editar_conta'), 'Corrente', 'O recibo guarda como era antes');
 select pg_temp.prova('editar_categoria', 'e1', 'editar_categoria', jsonb_build_object('id', pg_temp.r('mercado'), 'passos', jsonb_build_array(
   jsonb_build_object('category_id', pg_temp.r('mercado'), 'field', 'monthly_limit', 'new_value', 'clear'))));
 select is((select limite_mensal from public.categorias where id = pg_temp.r('mercado')), null, 'Limite mensal removido');
@@ -171,7 +171,7 @@ select is((select string_agg(valor::int::text || coalesce(contato_id::text, ''),
 select pg_temp.prova('excluir_serie', 'e1', 'excluir_lancamento', jsonb_build_object('id', pg_temp.r('compra_loja', 'transaction_ids.1'), 'alcance', 'current_and_future',
   'passos', jsonb_build_array(jsonb_build_object('transaction_id', pg_temp.r('compra_loja', 'transaction_ids.1'), 'series_scope', 'current_and_future'))));
 select is((select count(*) from public.transacoes where conta_id = pg_temp.r('conta_loja')), 1::bigint, 'Excluir este e os próximos deixa o anterior');
-select is((select jsonb_array_length(payload_snapshot -> 'antes') from public.ai_action_audit where action_type = 'muse_excluir_lancamento' and event_type = 'succeeded'), 3, 'A auditoria guarda a cópia da série');
+select is((select jsonb_array_length(antes) from private.muse_recibos where acao = 'excluir_lancamento'), 3, 'O recibo guarda a cópia da série');
 
 -- Fixo na conta: encerrar mexe só no futuro não pago.
 select pg_temp.prova('aluguel', 'e1', 'criar_lancamento', jsonb_build_object('passos', jsonb_build_array(jsonb_build_object(
