@@ -167,7 +167,6 @@ export default function ConectarMuse() {
                   <TextInput style={[...campo, styles.codigo]} value={codigo} onChangeText={setCodigo} keyboardType="number-pad" autoComplete="one-time-code" maxLength={7} accessibilityLabel="Código do app autenticador" />
                 </>
               )}
-              <Text style={apoio}>Entra só com o Google? Crie uma senha em Dados de acesso, na opção “Esqueci minha senha”.</Text>
               <Button title={ocupado ? "Aguarde" : "Gerar texto de conexão"} color={FinFlowColors.primary} disabled={ocupado} onPress={() => { void conectar(); }} />
             </View>
           )}

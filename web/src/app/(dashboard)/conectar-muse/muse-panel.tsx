@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { isMfaPending, totpErrorMessage, verifyTotpCode } from "@/lib/auth/mfa";
 import { mensagemErroMuse, MUSE_PASSOS, MUSE_PERMISSOES, textoDeConexao, type MuseConexao, type MusePermissao } from "@/lib/muse-conexao";
@@ -145,7 +144,6 @@ export default function MusePanel({ email, exigeCodigo, conexoesIniciais, supaba
                 <input type="text" name="codigo" inputMode="numeric" autoComplete="one-time-code" required maxLength={7} className={`${INPUT} text-center tracking-[.35em]`} />
               </label>
             )}
-            <p className="mt-3 text-xs leading-5 text-foreground-muted">Entra só com o Google? Crie uma senha em <Link href="/seguranca" className="font-bold text-primary-dark underline">Segurança</Link>, na opção “Esqueci minha senha”.</p>
             <button disabled={ocupado} className="ff-focus mt-4 rounded-ff-sm bg-primary px-5 py-3 text-sm font-extrabold text-white hover:bg-primary/90 disabled:opacity-60">{ocupado ? "Conectando..." : "Gerar texto de conexão"}</button>
           </form>
         </section>
