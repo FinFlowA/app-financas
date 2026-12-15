@@ -8,15 +8,21 @@
 // muse_end_recurring_invoice_item, que chamam a RPC canônica do site
 // (create_transaction / delete_transaction / create_card_purchase /
 // delete_card_purchase).
+// As demais funções do usuário (consultas, lançamentos, faturas, cadastros,
+// parceria e conciliação) estão em api.ts e passam por muse_executar e
+// muse_consultar, que agem como o dono do token, com RLS.
 // Detalhes em docs/INTEGRACAO_MUSE.md.
 import { HttpRequestError, json, readJsonRequest } from "../_shared/http.ts";
 import { adminClient } from "../_shared/supabase.ts";
+import { mapApiError, MUSE_API_FIELDS, museApiResult, readMuseApiRequest } from "./api.ts";
 import {
   idempotencyUuid, mapDatabaseError, museAction, MUSE_FIELDS, parseMuseKeys, rpcPayload, userForToken,
   validateMuseDeletion, validateMuseEndRecurring, validateMuseInvoiceItem, validateMusePayload, validateMuseRecurringItem,
 } from "./core.ts";
 
-const MAX_BYTES = 4_096;
+// Cabe um extrato de 100 movimentos (ignorar_movimentos).
+const MAX_BYTES = 65_536;
+const FIELDS = [...new Set([...MUSE_FIELDS, ...MUSE_API_FIELDS])];
 
 Deno.serve(async (req) => {
   // Integração servidor a servidor: sem CORS nem pré-voo de navegador.
@@ -32,7 +38,7 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown>;
   try {
-    body = (await readJsonRequest(req, { maxBytes: MAX_BYTES, allowedFields: MUSE_FIELDS })).body;
+    body = (await readJsonRequest(req, { maxBytes: MAX_BYTES, allowedFields: FIELDS })).body;
   } catch (error) {
     if (error instanceof HttpRequestError) {
       // Campo fora da lista também é erro de validação, não de formato.
@@ -40,6 +46,33 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: `MUSE_${error.message}` }, status);
     }
     return json({ ok: false, error: "MUSE_INVALID_JSON" }, 400);
+  }
+
+  const pedido = await readMuseApiRequest(body, userId);
+  if (pedido) {
+    if (!pedido.ok) return json({ ok: false, error: pedido.code }, pedido.status);
+    const { data, error } = pedido.leitura
+      ? await adminClient().rpc("muse_consultar", { p_user_id: userId, p_consulta: pedido.consulta, p_filtros: pedido.filtros })
+      : await adminClient().rpc("muse_executar", {
+        p_user_id: userId,
+        p_acao: pedido.acao,
+        p_dados: pedido.dados,
+        p_key: await idempotencyUuid(userId, pedido.idempotencyKey),
+      });
+    if (error) {
+      const failure = mapApiError(error.message, error.code);
+      if (failure.status >= 500) console.error("[muse-ingest] falha inesperada", { code: error.code ?? "unknown" });
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const result = (data ?? {}) as Record<string, unknown>;
+    if (pedido.leitura) return json({ ok: true, ...result }, 200);
+    const replay = result.replayed === true;
+    return json({
+      ok: true,
+      ...museApiResult((result.resultado ?? {}) as Record<string, unknown>),
+      recibo_id: result.receipt_id,
+      replay,
+    }, !replay && /^(?:criar|convidar)_/.test(pedido.acao) ? 201 : 200);
   }
 
   const acao = museAction(body);

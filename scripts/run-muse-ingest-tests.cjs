@@ -19,6 +19,10 @@ fs.writeFileSync(modulePath, ts.transpileModule(read("supabase/functions/muse-in
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText);
 const core = require(modulePath);
+fs.writeFileSync(path.join(tempDir, "api.cjs"), ts.transpileModule(read("supabase/functions/muse-ingest/api.ts"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText.replace('require("./core.ts")', 'require("./core.cjs")'));
+const api = require(path.join(tempDir, "api.cjs"));
 
 const userId = "f0000000-0000-4000-8000-0000000000aa";
 const base = {
@@ -34,6 +38,128 @@ const base = {
   origem: "muse",
   confirmado_pelo_usuario: true,
 };
+
+/** API completa (api.ts): os exemplos da documentação são os pedidos dos testes. */
+async function testarApiCompleta(index) {
+  const doc = read("docs/INTEGRACAO_MUSE.md");
+  const secao = doc.slice(doc.indexOf("## API completa"), doc.indexOf("## Teste com curl"));
+  const matriz = secao.slice(secao.indexOf("### Matriz de funções"), secao.indexOf("### Consultas"));
+  const exemplos = [...secao.matchAll(/```json\n([\s\S]*?)```/g)].map((bloco) => JSON.parse(bloco[1]));
+  const pgtap = read("supabase/tests/muse_api_completa.test.sql");
+  const hoje = "2027-12-31";
+  const ler = (body, dia = hoje) => api.readMuseApiRequest(body, userId, dia);
+  const recusa = async (body, status, code, label) => {
+    const lido = await ler(body);
+    assert(lido && !lido.ok && lido.status === status && lido.code === code, `${label}: esperado ${status} ${code}, veio ${JSON.stringify(lido)}`);
+  };
+  const exemplo = (acao) => exemplos.find((item) => item.acao === acao);
+
+  for (const acao of [...api.MUSE_API_READS, ...api.MUSE_API_WRITES]) {
+    const body = exemplo(acao);
+    assert(body, `${acao} tem exemplo na documentação`);
+    assert(matriz.includes(`\`${acao}\``), `${acao} está na matriz`);
+    const noBanco = acao.startsWith("consultar_") ? `, '${acao.slice(10)}'` : `, '${acao}', `;
+    assert(pgtap.includes(noBanco), `${acao} tem teste no banco`);
+    await recusa({ ...body, campo_estranho: 1 }, 422, "MUSE_UNKNOWN_FIELD", `${acao} com campo desconhecido`);
+  }
+  for (const body of exemplos) {
+    const lido = await ler(body);
+    assert(lido && lido.ok, `exemplo de ${body.acao} precisa passar: ${JSON.stringify(lido)}`);
+    assert(Object.keys(body).every((campo) => api.MUSE_API_FIELDS.includes(campo)), `o leitor do corpo deixa passar os campos de ${body.acao}`);
+    equal(lido, await ler(body), `${body.acao} é estável (mesmo pedido, mesmo recibo)`);
+  }
+  for (const acao of api.MUSE_API_WRITES) {
+    const body = exemplo(acao);
+    await recusa({ ...body, confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", `${acao} sem confirmação`);
+    await recusa({ ...body, origem: "outro" }, 422, "MUSE_INVALID_ORIGIN", `${acao} com outra origem`);
+    await recusa({ ...body, idempotency_key: "x" }, 422, "MUSE_INVALID_IDEMPOTENCY_KEY", `${acao} com chave curta`);
+    for (const campo of Object.keys(body).filter((nome) => nome.endsWith("_id"))) {
+      if (body[campo] !== null) await recusa({ ...body, [campo]: "1 or 1=1" }, 422, `MUSE_INVALID_${campo.toUpperCase()}`, `${acao} com ${campo} inválido`);
+    }
+  }
+  equal(await ler({ ...base }), null, "pedido original segue para core.ts");
+  for (const acao of ["criar", "excluir", "criar_fatura_item", "criar_fatura_fixa", "encerrar_fatura_fixa", "toString", "__proto__", 1]) {
+    equal(await ler({ acao }), null, `${acao} não é da API nova`);
+  }
+
+  // Tradução para as RPCs, nos casos que movem dinheiro.
+  const dados = async (acao, patch = {}) => (await ler({ ...exemplo(acao), ...patch })).dados;
+  equal(await dados("criar_lancamento"), { passos: [{ value: 1500, description: "Aluguel", status: "pendente", scheduled_date: "2027-01-05", frequency: "mensal", type: "despesa", account_id: 12, category_id: 34 }] }, "lançamento fixo");
+  equal((await dados("criar_lancamento", { frequencia: "parcelada", parcelas: 3, valor_centavos: 3333, valor_por_parcela: true, periodicidade_parcelas: "semanal" })).passos[0],
+    { value: 99.99, description: "Aluguel", status: "pendente", scheduled_date: "2027-01-05", frequency: "parcelada", installments: 3, installment_frequency: "semanal", installment_value: 33.33, type: "despesa", account_id: 12, category_id: 34 }, "valor por parcela vira total");
+  equal(await dados("concluir_lancamento"), { id: 910, data_realizacao: "2027-01-10", valor_esperado: 300 }, "marcar como recebida");
+  equal(await dados("pagar_fatura"), { passos: [{ card_id: 4, invoice_month: "2027-01", account_id: 12, payment_amount: 110, remainder_mode: "full" }] }, "pagar fatura");
+  equal(await dados("estornar_fatura"), { id: 950, passos: [{ transaction_id: 950 }] }, "estornar fatura");
+  equal((await dados("transferir")).passos[0], { value: 500, description: "Reserva", status: "paga", scheduled_date: "2027-01-12", frequency: "unica", realization_date: "2027-01-12", account_id: 12, destination_account_id: 15 }, "transferência concluída");
+  equal(await dados("editar_categoria"), { id: 120, passos: [{ category_id: 120, field: "monthly_limit", new_value: "clear" }] }, "null limpa o limite");
+  equal((await dados("movimentar_objetivo")).passos[0], { operation: "guardar", goal_id: 7, account_id: 12, value: 200, description: "Aporte", frequency: "unica", realization_date: "2027-01-03" }, "aporte");
+  equal(await dados("excluir_lancamento"), { id: 902, alcance: "current_and_future", passos: [{ transaction_id: 902, series_scope: "current_and_future" }] }, "excluir este e os próximos");
+
+  // Validação específica.
+  const ruim = (acao, patch, code, status = 422) => recusa({ ...exemplo(acao), ...patch }, status, code, `${acao} ${JSON.stringify(patch)}`);
+  await ruim("criar_lancamento", { valor_centavos: 10.5 }, "MUSE_INVALID_VALOR_CENTAVOS");
+  await ruim("criar_lancamento", { data_vencimento: "2027-02-30" }, "MUSE_INVALID_DATA_VENCIMENTO");
+  await ruim("criar_lancamento", { descricao: "x [Serie:1]" }, "MUSE_INVALID_DESCRICAO");
+  await ruim("criar_lancamento", { data_realizacao: "2027-01-05" }, "MUSE_INVALID_DATA_REALIZACAO");
+  await ruim("criar_lancamento", { parcelas: 3 }, "MUSE_INSTALLMENT_FIELDS_NOT_ALLOWED");
+  await ruim("criar_lancamento", { frequencia: "parcelada" }, "MUSE_INVALID_PARCELAS");
+  await ruim("criar_lancamento", { incerta: true }, "MUSE_UNCERTAIN_REQUIRES_PENDING");
+  await ruim("editar_lancamento", { valor_centavos: undefined, contato_id: undefined }, "MUSE_NOTHING_TO_CHANGE");
+  await ruim("editar_lancamento", { alcance: "todas" }, "MUSE_INVALID_ALCANCE");
+  await ruim("concluir_lancamento", { juros_centavos: 1, desconto_centavos: 1 }, "MUSE_INVALID_DESCONTO_CENTAVOS");
+  await ruim("transferir", { conta_destino_id: 12 }, "MUSE_INVALID_CONTA_DESTINO_ID");
+  await ruim("pagar_fatura", { mes_fatura: "2027-13" }, "MUSE_INVALID_MES_FATURA");
+  await ruim("pagar_fatura", { juros_centavos: 1 }, "MUSE_INTEREST_NOT_ALLOWED");
+  await ruim("conciliar_novo", { lancamentos: [{ categoria_id: 34, descricao: "Só parte", valor_centavos: 1 }] }, "MUSE_TOTAL_MISMATCH");
+  await ruim("conciliar_lancamentos", { transacao_ids: [1, 1] }, "MUSE_INVALID_TRANSACAO_IDS");
+  await ruim("conciliar_lancamentos", { movimento: { data: "2027-01-10" } }, "MUSE_INVALID_MOVIMENTO");
+  await ruim("mover_para_espaco", { empresa_id: undefined }, "MUSE_INVALID_EMPRESA_ID");
+  await ruim("convidar_parceiro", { email: "sem-arroba" }, "MUSE_INVALID_EMAIL");
+  await ruim("consultar_lancamentos", { limite: 101 }, "MUSE_INVALID_LIMITE");
+  await ruim("consultar_resumo", { fim: "2026-01-01" }, "MUSE_INVALID_FIM");
+  const futura = await ler(exemplo("criar_fatura_parcelada"), "2026-12-14");
+  equal(futura.code, "MUSE_FUTURE_PURCHASE_DATE", "compra parcelada com data futura");
+
+  // A impressão do movimento é a mesma do site, para o extrato importado lá.
+  const extratoPath = path.join(tempDir, "bank-statement.cjs");
+  fs.writeFileSync(extratoPath, ts.transpileModule(read("web/src/lib/bank-statement.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText);
+  const site = require(extratoPath);
+  const linhas = site.parseBankStatement("extrato.csv", "data,descricao,valor,id\n10/01/2027,Padaria São-João  _Ltda,-12.50,abc\n10/01/2027,Padaria São-João  _Ltda,-12.50,abc");
+  for (const [indice, linha] of linhas.entries()) {
+    equal(await api.impressaoDoMovimento(12, { data: "2027-01-10", descricao: "Padaria São-João  _Ltda", tipo: "despesa", valor_centavos: 1250, id_origem: "abc", ocorrencia: indice + 1 }),
+      await site.statementFingerprint(12, linha), `impressão igual à do site (linha ${indice + 1})`);
+  }
+
+  // Resposta e erros.
+  equal(api.museApiResult({ transaction_id: 1, realized_value: 12.34, remaining_value: 0, transaction_user_id: "x", series_id: "y" }),
+    { transacao_id: 1, pago_centavos: 1234, restante_centavos: 0 }, "a resposta só traz campos conhecidos");
+  const erros = [
+    ["OFFLINE_IDEMPOTENCY_CONFLICT", "P0001", 409, "MUSE_IDEMPOTENCY_CONFLICT"], ["OFFLINE_RATE_LIMITED", "P0001", 429, "MUSE_LIMIT_REACHED"],
+    ["FINFLOW_TETO_SEGURANCA:contas", "P0001", 429, "MUSE_LIMIT_REACHED"], ["plan limit reached", "P0001", 429, "MUSE_LIMIT_REACHED"],
+    ["AI_ACCOUNT_NOT_FOUND", "P0001", 403, "MUSE_ACCOUNT_NOT_ALLOWED"], ["AI_CARD_NOT_FOUND", "P0001", 403, "MUSE_CARD_NOT_ALLOWED"],
+    ["MUSE_CARD_NOT_FOUND", "P0001", 404, "MUSE_CARD_NOT_FOUND"], ["MUSE_TRANSACTION_NOT_FOUND", "P0001", 404, "MUSE_TRANSACTION_NOT_FOUND"],
+    ["AI_CARD_PURCHASE_NOT_FOUND", "P0001", 404, "MUSE_INVOICE_ITEM_NOT_FOUND"], ["MUSE_USE_INVOICE_REVERSAL", "P0001", 422, "MUSE_USE_INVOICE_REVERSAL"],
+    ["RECONCILIATION_MULTIPLE_TOTAL_MISMATCH", "P0001", 422, "MUSE_RECONCILIATION_VALUE_MISMATCH"], ["RECONCILIATION_ACCOUNT_DENIED", "42501", 403, "MUSE_ACCOUNT_NOT_ALLOWED"],
+    ["new row violates row-level security policy for table \"parcerias\"", "42501", 403, "MUSE_NOT_ALLOWED"],
+    ["AI_CODIGO_SEM_TRADUCAO", "P0001", 422, "MUSE_OPERATION_REJECTED"], ["connection lost at 10.0.0.1", "08006", 500, "MUSE_INTERNAL_ERROR"],
+  ];
+  for (const [mensagem, estado, status, code] of erros) equal(api.mapApiError(mensagem, estado), { ok: false, status, code }, `erro ${mensagem}`);
+
+  // Garantias do código e da migration.
+  const codigo = index + read("supabase/functions/muse-ingest/api.ts");
+  assert(!/\.from\(/.test(codigo), "nada de acesso direto a tabelas na função");
+  const sql = read("supabase/migrations/20261216120000_muse_api_completa.sql");
+  for (const funcao of ["muse_executar", "muse_consultar", "muse_assumir_usuario", "muse_recibo_abrir", "muse_recibo_fechar"]) {
+    assert(new RegExp(`REVOKE ALL ON FUNCTION "public"\\."${funcao}"[^;]*FROM PUBLIC, "anon", "authenticated"`).test(sql), `${funcao} fechada ao público`);
+    assert(new RegExp(`GRANT EXECUTE ON FUNCTION "public"\\."${funcao}"[^;]*TO "service_role"`).test(sql), `só o service_role chama ${funcao}`);
+  }
+  for (const funcao of ["muse_executar", "muse_consultar"]) {
+    assert(new RegExp(`FUNCTION "public"\\."${funcao}"\\([^\\n]*\\n\\s+LANGUAGE "plpgsql" SECURITY INVOKER`).test(sql), `${funcao} roda com o RLS do usuário`);
+  }
+  assert(sql.includes("-- Reverter:"), "migration da API com Reverter");
+}
 
 (async () => {
   // Validação.
@@ -241,6 +367,8 @@ const base = {
     assert(new RegExp(`GRANT EXECUTE ON FUNCTION "public"\\."${funcao}"[^;]*TO "service_role"`).test(fixaSql), `só o service_role chama ${funcao}`);
   }
   assert(fixaSql.includes("-- Reverter:"), "migration da fixa com Reverter");
+
+  await testarApiCompleta(index);
 
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log("Muse ingest tests passed.");
