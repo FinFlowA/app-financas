@@ -1,16 +1,19 @@
 // POST /functions/v1/muse-ingest — o Muse cria (ou, com "acao": "excluir",
-// exclui) receitas e despesas únicas e, com "acao": "criar_fatura_item", lança
-// compra única no cartão. Tudo confirmado pelo dono da conta. Autenticação: `Authorization: Bearer <token>`,
+// exclui) receitas e despesas únicas, lança compra única no cartão
+// ("criar_fatura_item") e cria ou encerra compra fixa ("criar_fatura_fixa",
+// "encerrar_fatura_fixa"). Tudo confirmado pelo dono da conta. Autenticação: `Authorization: Bearer <token>`,
 // conferido pelo hash em MUSE_INGEST_API_KEYS (nunca o token em si). A escrita
 // passa por muse_ingest_transaction / muse_delete_transaction /
-// muse_create_invoice_item, que chamam a RPC canônica do site
-// (create_transaction / delete_transaction / create_card_purchase).
+// muse_create_invoice_item / muse_create_recurring_invoice_item /
+// muse_end_recurring_invoice_item, que chamam a RPC canônica do site
+// (create_transaction / delete_transaction / create_card_purchase /
+// delete_card_purchase).
 // Detalhes em docs/INTEGRACAO_MUSE.md.
 import { HttpRequestError, json, readJsonRequest } from "../_shared/http.ts";
 import { adminClient } from "../_shared/supabase.ts";
 import {
   idempotencyUuid, mapDatabaseError, museAction, MUSE_FIELDS, parseMuseKeys, rpcPayload, userForToken,
-  validateMuseDeletion, validateMuseInvoiceItem, validateMusePayload,
+  validateMuseDeletion, validateMuseEndRecurring, validateMuseInvoiceItem, validateMusePayload, validateMuseRecurringItem,
 } from "./core.ts";
 
 const MAX_BYTES = 4_096;
@@ -100,6 +103,68 @@ Deno.serve(async (req) => {
       valor_centavos: result.valor_centavos,
       replay,
     }, replay ? 200 : 201);
+  }
+
+  if (acao === "criar_fatura_fixa") {
+    const fixa = validateMuseRecurringItem(body);
+    if (!fixa.ok) return json({ ok: false, error: fixa.code }, fixa.status);
+    const { data, error } = await adminClient().rpc("muse_create_recurring_invoice_item", {
+      p_user_id: userId,
+      p_card_id: fixa.value.cartaoId,
+      p_category_id: fixa.value.categoriaId,
+      p_description: fixa.value.descricao,
+      p_value_cents: fixa.value.valorCentavos,
+      p_start_date: fixa.value.dataInicio,
+      p_idempotency_key: await idempotencyUuid(userId, fixa.value.idempotencyKey),
+    });
+    if (error) {
+      const failure = mapDatabaseError(error.message);
+      if (failure.status >= 500) console.error("[muse-ingest] falha inesperada", { code: error.code ?? "unknown" });
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const result = (data ?? {}) as Record<string, unknown>;
+    if (result.ok !== true) {
+      const failure = mapDatabaseError(String(result.error_code ?? ""));
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const replay = result.replayed === true;
+    return json({
+      ok: true,
+      grupo_parcela_id: result.grupo_parcela_id,
+      recibo_id: result.receipt_id,
+      quantidade_itens: result.quantidade_itens,
+      primeiro_mes_fatura: result.primeiro_mes_fatura,
+      valor_centavos: result.valor_centavos,
+      replay,
+    }, replay ? 200 : 201);
+  }
+
+  if (acao === "encerrar_fatura_fixa") {
+    const fim = validateMuseEndRecurring(body);
+    if (!fim.ok) return json({ ok: false, error: fim.code }, fim.status);
+    const { data, error } = await adminClient().rpc("muse_end_recurring_invoice_item", {
+      p_user_id: userId,
+      p_group_id: fim.value.grupoParcelaId,
+      p_idempotency_key: await idempotencyUuid(userId, fim.value.idempotencyKey),
+    });
+    if (error) {
+      const failure = mapDatabaseError(error.message);
+      if (failure.status >= 500) console.error("[muse-ingest] falha inesperada", { code: error.code ?? "unknown" });
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    const result = (data ?? {}) as Record<string, unknown>;
+    if (result.ok !== true) {
+      const failure = mapDatabaseError(String(result.error_code ?? ""));
+      return json({ ok: false, error: failure.code }, failure.status);
+    }
+    return json({
+      ok: true,
+      grupo_parcela_id: result.grupo_parcela_id,
+      recibo_id: result.receipt_id,
+      status: "encerrada",
+      itens_removidos: result.itens_removidos,
+      replay: result.replayed === true,
+    }, 200);
   }
 
   const validation = validateMusePayload(body);

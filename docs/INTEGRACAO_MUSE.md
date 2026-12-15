@@ -1,10 +1,10 @@
 # Integração com o Muse
 
-O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas** e lança **compras únicas no cartão** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
+O Muse (assistente pessoal externo) cria e exclui **receitas e despesas únicas**, lança **compras únicas no cartão** e cria ou encerra **compras fixas no cartão** no FinFlow, sempre com confirmação do dono da conta. Para corrigir um lançamento errado, ele exclui o lançamento e cria os certos. Ele recebe os lançamentos normalizados (de um CSV que você mandou para ele ou digitados por você) e os envia para a Edge Function `muse-ingest`.
 
 **O FinFlow não é conectado ao Nubank, a nenhum banco nem a agregador bancário por aqui.** Nenhuma credencial bancária passa por esta integração.
 
-Transferências, objetivos, parcelas, fixas e pagamento de fatura **não** entram por este caminho. Na fatura do cartão, só entra item de compra única (seção "Item de fatura"); compra parcelada ou fixa continua no app e no site.
+Transferências, objetivos, parcelas, receitas e despesas fixas e pagamento de fatura **não** entram por este caminho. Na fatura do cartão, entram a compra única (seção "Item de fatura") e a compra fixa (seção "Compra fixa no cartão"); compra parcelada continua no app e no site.
 
 ## Como funciona
 
@@ -167,7 +167,7 @@ Só depois da resposta `"status": "excluida"` o Muse cria os lançamentos corret
 
 ## Item de fatura (compra única no cartão)
 
-Mesmo endpoint e mesmo token, com `"acao": "criar_fatura_item"`. Entra só **compra única**: parcelada, fixa e pagamento de fatura continuam no app e no site.
+Mesmo endpoint e mesmo token, com `"acao": "criar_fatura_item"`. Entra só **compra única**. A fixa tem ação própria (seção seguinte); parcelada e pagamento de fatura continuam no app e no site.
 
 ```json
 {
@@ -237,6 +237,87 @@ select c.id, c.nome, c.dia_fechamento from public.cartoes c join auth.users u on
 where lower(u.email) = lower('SEU_EMAIL') and c.ativo order by c.nome;
 ```
 
+## Compra fixa no cartão
+
+Para assinaturas e outras cobranças que se repetem todo mês no cartão. Mesmo endpoint e mesmo token, com duas ações: `criar_fatura_fixa` e `encerrar_fatura_fixa`.
+
+### Criar
+
+```json
+{
+  "acao": "criar_fatura_fixa",
+  "idempotency_key": "muse-2027-01-14-claude-fixa",
+  "descricao": "Claude",
+  "valor_centavos": 11000,
+  "data_inicio": "2027-01-14",
+  "cartao_id": 4,
+  "categoria_id": 106,
+  "origem": "muse",
+  "confirmado_pelo_usuario": true
+}
+```
+
+`data_inicio` é a data da **primeira cobrança** (`AAAA-MM-DD`) e pode ser futura. Os demais campos seguem as regras do item de fatura, com uma diferença: a `descricao` vai **sem** "(Fixa)", que o banco acrescenta sozinho. Qualquer outro campo recusa o pedido, inclusive `mes_fatura` e quantidade de meses.
+
+O FinFlow gera as cobranças do mesmo jeito que o site e o app: **60 meses**, sempre no mesmo dia (ou no último dia do mês, quando o mês é mais curto), com "(Fixa)" na descrição, o mesmo `grupo_parcela_id`, `parcela_atual` de 1 a 60 e a fatura de cada mês calculada pelo fechamento do cartão. No exemplo, o cartão fecha no dia 6, então a cobrança de 14/01/2027 entra na fatura `2027-02`.
+
+**Cobrança que já existe:** a fixa não procura itens repetidos. Se o primeiro mês já foi lançado como compra única, comece a fixa no mês seguinte.
+
+Sucesso: `201` (criada) ou `200` (repetição idempotente, com `"replay": true`). Guarde o `grupo_parcela_id`: ele é necessário para encerrar.
+
+```json
+{ "ok": true, "grupo_parcela_id": 400, "recibo_id": "uuid", "quantidade_itens": 60, "primeiro_mes_fatura": "2027-02", "valor_centavos": 11000, "replay": false }
+```
+
+Os erros são os do item de fatura, com `MUSE_INVALID_START_DATE` no lugar dos erros de `data_compra`.
+
+### Encerrar
+
+```json
+{
+  "acao": "encerrar_fatura_fixa",
+  "idempotency_key": "muse-2027-06-20-encerrar-claude",
+  "grupo_parcela_id": 400,
+  "origem": "muse",
+  "confirmado_pelo_usuario": true
+}
+```
+
+Use uma chave **nova**. `grupo_parcela_id` é um **número**; `origem` é opcional. Serve para qualquer fixa de cartão do dono do token, inclusive as criadas no app ou no site.
+
+**O que sai:** cobranças com data **depois de hoje** (horário de Brasília) e não pagas.
+
+**O que fica:** cobranças já pagas, inclusive futuras pagas adiantado, e as que já aconteceram, até a de hoje, mesmo que a fatura delas ainda esteja aberta. Se a assinatura cobra no dia 14 e é encerrada no dia 20, a cobrança do dia 14 fica; encerrada no dia 10, a do dia 14 sai.
+
+Sucesso, `200`:
+
+```json
+{ "ok": true, "grupo_parcela_id": 400, "recibo_id": "uuid", "status": "encerrada", "itens_removidos": 55, "replay": false }
+```
+
+| Status | `error` | Quando |
+|---|---|---|
+| 401 | `MUSE_INVALID_TOKEN` | Token ausente, inválido ou revogado. |
+| 403 | `MUSE_CONFIRMATION_REQUIRED` | `confirmado_pelo_usuario` diferente de `true`. |
+| 403 | `MUSE_CARD_NOT_ALLOWED` | O cartão da fixa está arquivado. |
+| 404 | `MUSE_RECURRENCE_NOT_FOUND` | Não existe fixa com esse id, ou ela é de outra pessoa. |
+| 409 | `MUSE_IDEMPOTENCY_CONFLICT` | Mesma chave com outro pedido. |
+| 422 | `MUSE_RECURRENCE_ALREADY_ENDED` | Não há cobrança futura em aberto. |
+| 422 | `MUSE_RECURRENCE_NOT_SUPPORTED` | O grupo é de compra única ou parcelada. |
+| 422 | `MUSE_INVALID_GROUP_ID`, `MUSE_INVALID_IDEMPOTENCY_KEY`, `MUSE_INVALID_ORIGIN`, `MUSE_UNKNOWN_FIELD` | Campo inválido, ausente ou extra. |
+| 429 | `MUSE_LIMIT_REACHED` | Mais de 180 ações por hora. |
+
+As escritas passam por `public.muse_create_recurring_invoice_item` e `public.muse_end_recurring_invoice_item` (só o `service_role`), que chamam a RPC canônica `execute_manual_financial_action`: `create_card_purchase` com frequência `mensal`, e `delete_card_purchase` com o alcance `current_and_future`. A auditoria fica em `ai_action_audit` (`muse_create_fatura_fixa` e `muse_end_fatura_fixa`, esta com cópia de cada cobrança removida).
+
+Migration: `supabase/migrations/20261215120000_muse_fatura_fixa.sql`.
+
+```bash
+curl -X POST "https://SEU-PROJETO.supabase.co/functions/v1/muse-ingest" \
+  -H "Authorization: Bearer <TOKEN_MUSE>" \
+  -H "Content-Type: application/json" \
+  -d '{"acao":"criar_fatura_fixa","idempotency_key":"muse-2027-01-14-claude-fixa","descricao":"Claude","valor_centavos":11000,"data_inicio":"2027-01-14","cartao_id":4,"categoria_id":106,"origem":"muse","confirmado_pelo_usuario":true}'
+```
+
 ## Teste com curl
 
 ```bash
@@ -250,9 +331,9 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão e o item de fatura seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql` e `20261214120000_muse_item_de_fatura.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura e a compra fixa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql` e `20261215120000_muse_fatura_fixa.sql`; o secret não muda):
 
-1. Workflow **schema** do `finflow-backups` contra a branch.
+1. Workflow **schema** do `finflow-backups` contra a branch. Antes da migration, ele termina em **falha** e o GitHub manda e-mail: é esperado, porque a branch tem o que produção ainda não tem. Confira no log que só aparecem linhas da migration nova. Falha depois da migration, ou contra a `main`, é divergência de verdade.
 2. Aplicar a migration em produção:
    `npx -y supabase@2.118.0 db query --linked --project-ref <ref> -f supabase/migrations/20261209120000_ingestao_muse.sql`
 3. Workflow **Histórico de migrations** (`ref` = a branch, `confirmar` = `REPARAR`).
@@ -263,7 +344,8 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 
 ## Testes
 
-- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão e de item de fatura, token por hash, chave de idempotência, payload da RPC e tradução dos erros.
+- `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão, de item de fatura e de compra fixa (criar e encerrar), token por hash, chave de idempotência, payload da RPC e tradução dos erros.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
+- `supabase/tests/muse_fatura_fixa.test.sql` (pgTAP, no CI): só o `service_role` chama; 60 itens iguais aos de uma fixa criada pelo site; cartão que fecha no dia 6 com cobrança no dia 14; início futuro; replay e conflito; cartão, categoria e fatura recusados; encerrar remove só futuras não pagas; fixa inexistente, de outra pessoa, já encerrada; parcelada recusada; exclusões do site sem mudança.
 - `supabase/tests/muse_item_de_fatura.test.sql` (pgTAP, no CI): só o `service_role` chama; fatura certa antes e depois do fechamento; compra única em aberto; origem e cópia na auditoria; replay sem duplicar; conflito de chave; cartão de outra pessoa; categoria incompatível; data futura; fatura fechada; limite do cartão.
 - `supabase/tests/ingestao_muse.test.sql` (pgTAP, no CI): só o `service_role` chama; receita incerta e despesa paga; origem e auditoria; replay sem duplicar; conflito de chave (valor e incerto); conta de outra pessoa; categoria incompatível; fixa recusada.
