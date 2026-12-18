@@ -93,6 +93,18 @@ async function testarApiCompleta(index) {
   equal((await dados("transferir")).passos[0], { value: 500, description: "Reserva", status: "paga", scheduled_date: "2027-01-12", frequency: "unica", realization_date: "2027-01-12", account_id: 12, destination_account_id: 15 }, "transferência concluída");
   equal(await dados("editar_categoria"), { id: 120, passos: [{ category_id: 120, field: "monthly_limit", new_value: "clear" }] }, "null limpa o limite");
   equal((await dados("movimentar_objetivo")).passos[0], { operation: "guardar", goal_id: 7, account_id: 12, value: 200, description: "Aporte", frequency: "unica", realization_date: "2027-01-03" }, "aporte");
+  // Único no futuro fica agendado (pendente); hoje ou antes, concluído.
+  const agendado = exemplos.find((item) => item.acao === "movimentar_objetivo" && item.data > hoje);
+  assert(agendado, "a documentação tem exemplo de aporte agendado");
+  equal((await ler(agendado)).dados, { passos: [{ operation: "guardar", goal_id: 9, account_id: 12, value: 1110, description: "Férias", frequency: "unica", scheduled_date: "2028-03-10" }] }, "aporte agendado");
+  equal((await ler({ ...agendado, operacao: "resgate" })).dados.passos[0].operation, "resgatar", "resgate agendado");
+  equal((await ler(agendado, "2028-03-10")).dados.passos[0].realization_date, "2028-03-10", "no próprio dia, já feito");
+  equal((await ler(agendado, "2028-03-09")).dados.passos[0].scheduled_date, "2028-03-10", "na véspera, agendado");
+  equal((await ler({ ...agendado, frequencia: "mensal" })).dados.passos[0].scheduled_date, "2028-03-10", "fixo continua agendado");
+  await recusa({ ...agendado, confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "agendado sem confirmação");
+  await recusa({ ...agendado, data_realizacao: "2028-03-10" }, 422, "MUSE_UNKNOWN_FIELD", "agendado com campo desconhecido");
+  assert(!api.MUSE_API_READS.includes("movimentar_objetivo"), "token só consultar não movimenta objetivo");
+  equal(api.museApiResult({ transaction_id: 5, goal_id: 9, status: "pendente" }), { transacao_id: 5, objetivo_id: 9, status: "pendente" }, "resposta diz se ficou pendente");
   equal(await dados("excluir_lancamento"), { id: 902, alcance: "current_and_future", passos: [{ transaction_id: 902, series_scope: "current_and_future" }] }, "excluir este e os próximos");
 
   // Validação específica.

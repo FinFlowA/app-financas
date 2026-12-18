@@ -397,7 +397,7 @@ Estado: **pronta** = disponível na API. As ações marcadas com ¹ são as orig
 | Categorias, com meta e limite mensal | `criar_categoria`, `editar_categoria`, `arquivar_categoria`, `reativar_categoria`, `excluir_categoria` | pronta |
 | Cartões | `criar_cartao`, `editar_cartao`, `arquivar_cartao`, `reativar_cartao`, `excluir_cartao` | pronta |
 | Objetivos | `criar_objetivo`, `editar_objetivo`, `arquivar_objetivo`, `reativar_objetivo`, `excluir_objetivo` | pronta |
-| Aporte e resgate, únicos ou fixos | `movimentar_objetivo` | pronta |
+| Aporte e resgate, únicos (feitos ou agendados) ou fixos | `movimentar_objetivo` | pronta |
 | Rendimento de um objetivo ou dividido entre vários | `registrar_rendimento` | pronta |
 | Clientes e fornecedores | `criar_contato`, `editar_contato`, `arquivar_contato`, `reativar_contato`, `excluir_contato` | pronta |
 | Empresas | `criar_empresa`, `editar_empresa`, `arquivar_empresa`, `reativar_empresa` | pronta |
@@ -428,7 +428,6 @@ Fora da API, com o motivo:
 | Avisos no celular, tema, idioma e tour | Preferências de cada aparelho |
 | Exportar relatório em PDF ou planilha | O arquivo é montado na tela; os mesmos números saem em `consultar_resumo` e `consultar_lancamentos` |
 | Ler arquivo CSV ou OFX | O Muse lê o arquivo e manda os movimentos já separados |
-| Aporte **único com data futura** em objetivo | O site grava direto, sem RPC canônica. Pela API: aporte feito (`movimentar_objetivo` com `frequencia` `unica`) ou fixo |
 | Conexão com banco ou agregador | Fora do escopo: nenhuma credencial bancária passa por aqui |
 
 ### Consultas
@@ -686,11 +685,26 @@ Objetivos: `data_prazo` aceita `null` na edição.
 { "acao": "excluir_objetivo", "idempotency_key": "muse-2027-01-02-viagem-excluir", "objetivo_id": 7, "origem": "muse", "confirmado_pelo_usuario": true }
 ```
 
-`operacao`: `aporte` ou `resgate`. Em `unica`, `data` é o dia em que foi feito (não pode ser futuro); em `semanal`, `mensal` ou `anual`, a primeira data agendada.
+`operacao`: `aporte` ou `resgate`. Em `semanal`, `mensal` ou `anual`, `data` é a primeira data agendada. Em `unica` (o padrão), depende da `data`:
+
+- **hoje ou antes**: o movimento já foi feito e nasce concluído, tirando da conta e pondo no objetivo (ou o contrário, no resgate);
+- **depois de hoje** (dia de Brasília): fica **agendado**, pendente na data, como cada aporte de um fixo. Nada muda nos saldos até ser concluído.
+
+A resposta traz `transacao_id`, `objetivo_id` e `status` (`paga` ou `pendente`).
 
 ```json
 { "acao": "movimentar_objetivo", "idempotency_key": "muse-2027-01-03-aporte-viagem", "operacao": "aporte", "objetivo_id": 7, "conta_id": 12, "valor_centavos": 20000, "descricao": "Aporte", "data": "2027-01-03", "origem": "muse", "confirmado_pelo_usuario": true }
 ```
+
+Aporte agendado para quando o dinheiro entrar (data futura):
+
+```json
+{ "acao": "movimentar_objetivo", "idempotency_key": "muse-2028-03-10-aporte-vectra", "operacao": "aporte", "objetivo_id": 9, "conta_id": 12, "valor_centavos": 111000, "descricao": "Férias", "data": "2028-03-10", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+O agendado aparece em `consultar_lancamentos` com `natureza: "objetivo"` e `status: "pendente"`, fora de receitas e despesas no `consultar_resumo`. No dia, conclua com `concluir_lancamento` (só pelo valor inteiro: sem pagamento parcial, juros ou desconto); aí a conta e o objetivo mudam. `reabrir_lancamento` desfaz a conclusão, e `excluir_lancamento` (`alcance` `este`) apaga o agendado sem mexer em saldo. Para mudar valor ou data, exclua e agende de novo. O resgate agendado confere o saldo do objetivo só ao ser concluído.
+
+Não use `criar_lancamento` para guardar em objetivo: uma despesa comum entraria nos gastos.
 
 Rendimento: informe o saldo real que está no banco. Com vários objetivos, é a soma deles, e o ganho é dividido.
 
@@ -850,7 +864,7 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql`, `20261216120000_muse_api_completa.sql` e `20261217120000_conexoes_do_muse.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql`, `20261216120000_muse_api_completa.sql`, `20261217120000_conexoes_do_muse.sql` e `20261218120000_muse_objetivo_agendado.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch. Antes da migration, ele termina em **falha** e o GitHub manda e-mail: é esperado, porque a branch tem o que produção ainda não tem. Confira no log que só aparecem linhas da migration nova. Falha depois da migration, ou contra a `main`, é divergência de verdade.
 2. Aplicar a migration em produção:
@@ -866,6 +880,7 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 - `npm run test:muse-ingest` (`scripts/run-muse-ingest-tests.cjs`): validação do payload de criação, de exclusão, de item de fatura e de compra fixa (criar e encerrar), token por hash, chave de idempotência, payload da RPC e tradução dos erros. Na API completa, todo exemplo deste documento é validado, e cada ação precisa ter exemplo aqui, linha na matriz e caso no pgTAP.
 - `supabase/tests/conexoes_do_muse.test.sql` (pgTAP, no CI): login recente obrigatório; token mostrado uma vez e guardado como hash; limite de conexões; permissão; só o dono vê e desconecta; token desconectado deixa de valer.
 - `supabase/tests/muse_api_completa.test.sql` (pgTAP, no CI): só o `service_role` chama; cada escrita com resultado, replay, conflito de chave e auditoria; saldos depois de receber, pagar em parte, estornar e transferir; fatura paga e estornada; fixa encerrada só no futuro não pago; consultas; pedidos de quem não é o dono; parceria do convite à separação; conciliação.
+- `supabase/tests/muse_objetivo_agendado.test.sql` (pgTAP, no CI): aporte e resgate únicos agendados nascem pendentes sem mexer em conta nem objetivo, aparecem como `natureza` `objetivo` e ficam fora do resumo; concluir move conta e objetivo, reabrir desfaz, excluir apaga sem mexer em saldo; replay sem duplicar e conflito de chave; resgate agendado acima do saldo só é recusado ao concluir; aporte com data de hoje continua concluído; as duas datas juntas são recusadas.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
 - `supabase/tests/muse_fatura_fixa.test.sql` (pgTAP, no CI): só o `service_role` chama; 60 itens iguais aos de uma fixa criada pelo site; cartão que fecha no dia 6 com cobrança no dia 14; início futuro; replay e conflito; cartão, categoria e fatura recusados; encerrar remove só futuras não pagas; fixa inexistente, de outra pessoa, já encerrada; parcelada recusada; exclusões do site sem mudança.
 - `supabase/tests/muse_item_de_fatura.test.sql` (pgTAP, no CI): só o `service_role` chama; fatura certa antes e depois do fechamento; compra única em aberto; origem e cópia na auditoria; replay sem duplicar; conflito de chave; cartão de outra pessoa; categoria incompatível; data futura; fatura fechada; limite do cartão.

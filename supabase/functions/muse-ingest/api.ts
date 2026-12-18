@@ -387,12 +387,15 @@ const ESCRITAS: Record<string, Escrita> = {
       operacao: ob(opcao({ aporte: "guardar", resgate: "resgatar" })), objetivo_id: ob(id), conta_id: ob(id), valor_centavos: ob(centavos),
       descricao: ob(descricao), data: ob(data), frequencia: igual("unica", "semanal", "mensal", "anual"),
     },
-    montar: (v) => {
+    montar: (v, ctx) => {
       const frequency = v.frequencia ?? "unica";
+      // Único até hoje: já feito, nasce concluído. Único no futuro: agendado,
+      // nasce pendente e só move conta e objetivo ao ser concluído.
+      const feito = frequency === "unica" && (v.data as string) <= ctx.hoje;
       return {
         passos: [{
           operation: v.operacao, goal_id: v.objetivo_id, account_id: v.conta_id, value: reais(v.valor_centavos), description: v.descricao, frequency,
-          ...(frequency === "unica" ? { realization_date: v.data } : { scheduled_date: v.data }),
+          ...(feito ? { realization_date: v.data } : { scheduled_date: v.data }),
         }],
       };
     },
@@ -580,7 +583,7 @@ const NOMES_RESPOSTA: Record<string, string> = {
   group_id: "grupo_parcela_id", first_invoice: "primeiro_mes_fatura", invoice_month: "mes_fatura", occurrences: "quantidade_itens",
   updated_count: "itens_alterados", deleted_count: "itens_removidos", deleted: "excluido", archived: "arquivado", reactivated: "reativado",
   payment_transaction_id: "pagamento_transacao_id", payment_id: "pagamento_id", card_id: "cartao_id", goal_id: "objetivo_id", goal_ids: "objetivo_ids",
-  remaining_transaction_id: "transacao_restante_id", shared: "compartilhado", conciliacao_id: "conciliacao_id",
+  remaining_transaction_id: "transacao_restante_id", shared: "compartilhado", status: "status", conciliacao_id: "conciliacao_id",
   requested_count: "movimentos_enviados", inserted_count: "movimentos_ignorados",
   paid: "pago_centavos", remaining: "restante_centavos", interest: "juros_centavos", realized_value: "pago_centavos", remaining_value: "restante_centavos",
 };
