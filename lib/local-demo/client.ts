@@ -1,3 +1,5 @@
+import { hojeEmSaoPaulo } from "../objetivos-conclusao";
+import { descricaoTransferenciaObjetivo } from "../transacoes";
 import {
   createLocalDemoFixtures,
   createLocalDemoSession,
@@ -159,6 +161,45 @@ export function createLocalDemoSupabaseClient() {
   };
 
   const rpc = async (name: string, params: Record<string, unknown> = {}) => {
+    if (name === "execute_offline_financial_action" && params.p_action_type === "move_goal") {
+      const dados = params.p_payload as Record<string, unknown> | undefined;
+      const objetivo = database.caixinhas.find((item) => item.id === dados?.goal_id);
+      if (!objetivo || objetivo.arquivado) return failure("P0001", "FINFLOW_GOAL_NOT_FOUND");
+      const operacao = dados?.operation;
+      const valor = money(dados?.value);
+      if ((operacao !== "guardar" && operacao !== "resgatar") || !Number.isFinite(valor) || valor <= 0) {
+        return failure("P0001", "Movimentação inválida.");
+      }
+      const saldo = money(Number(objetivo.saldo_atual) + (operacao === "guardar" ? valor : -valor));
+      if (saldo < 0) return failure("P0001", "Saldo insuficiente.");
+      const data = dados?.realization_date ?? hojeEmSaoPaulo();
+      const id = nextId(database.transacoes);
+      database.transacoes.push({
+        id, user_id: user?.id, conta_id: dados?.account_id, categoria_id: null,
+        tipo: operacao === "guardar" ? "despesa" : "receita", valor, status: "paga",
+        data_vencimento: data, data_realizacao: data, criado_em: new Date().toISOString(),
+        descricao: descricaoTransferenciaObjetivo(String(dados?.description ?? ""), String(objetivo.nome), Number(objetivo.id), operacao),
+      });
+      objetivo.saldo_atual = saldo;
+      return ok({ ok: true, transaction_id: id, goal_id: objetivo.id, goal_balance: saldo, simulated: true });
+    }
+    if (name === "concluir_objetivo" || name === "reabrir_objetivo") {
+      const objetivo = database.caixinhas.find((item) => item.id === params.p_goal_id);
+      if (!objetivo) return failure("P0001", "FINFLOW_GOAL_NOT_FOUND");
+      if (objetivo.arquivado) return failure("P0001", "FINFLOW_GOAL_ARCHIVED");
+      if (name === "reabrir_objetivo") {
+        if (objetivo.status !== "concluido") return failure("P0001", "FINFLOW_GOAL_NOT_COMPLETED");
+        Object.assign(objetivo, { status: "ativo", concluido_em: null, valor_concluido: null });
+        return ok({ goal_id: objetivo.id, status: "ativo" });
+      }
+      if (objetivo.status === "concluido") return failure("P0001", "FINFLOW_GOAL_ALREADY_COMPLETED");
+      const hoje = hojeEmSaoPaulo();
+      const data = String(params.p_data ?? hoje);
+      if (data > hoje) return failure("P0001", "FINFLOW_GOAL_FUTURE_DATE");
+      const conclusao = { status: "concluido", concluido_em: data, valor_concluido: money(objetivo.saldo_atual ?? 0) };
+      Object.assign(objetivo, conclusao);
+      return ok({ goal_id: objetivo.id, ...conclusao, meta_valor: objetivo.meta_valor, saldo_atual: objetivo.saldo_atual });
+    }
     if (name === "get_my_entitlement") {
       return ok({
         plan: "premium",

@@ -1,3 +1,5 @@
+import { CelebracaoObjetivo, ConfirmacaoObjetivo } from "../../components/ConclusaoObjetivo";
+import { agruparObjetivos, celebracaoObjetivo, estadoObjetivo } from "../../lib/objetivos-conclusao";
 import { MaterialIcons } from "@expo/vector-icons";
 import CalendarioPopup from "../../components/CalendarioPopup";
 import { useFocusEffect } from "expo-router";
@@ -25,7 +27,7 @@ import {
 } from "../../lib/transacoes";
 import { fmtReais, formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/utils";
 import { randomUuidCompat } from "../../lib/optional-native-modules";
-import { FinFlowTabHeader, finFlowTheme } from "../../constants/finflow-design";
+import { FinFlowColors, FinFlowTabHeader, finFlowTheme } from "../../constants/finflow-design";
 import Button from "../../components/FinFlowButton";
 import { useAppTheme } from "../_layout";
 import {
@@ -41,6 +43,10 @@ import { mensagemTetoSeguranca, TITULO_TETO_SEGURANCA } from "../../lib/teto-seg
 import { campoDoEspaco, levarCriacaoParaEspaco, noEspacoApp, useEspaco } from "../../lib/espaco-app";
 
 interface Caixinha {
+  status?: "ativo" | "concluido";
+  arquivado?: boolean;
+  concluido_em?: string | null;
+  valor_concluido?: number | null;
   id: number;
   user_id?: string;
   nome: string;
@@ -286,7 +292,7 @@ export default function CaixinhasScreen() {
           // usuário; a validação estrutural continua sendo feita no cliente.
           .ilike("descricao", "%guardar%"),
       ]);
-      if (resCaixinhas.data) setCaixinhas(resCaixinhas.data.map((c: Caixinha) => ({ ...c, cor: PALETA_CORES.includes(c.cor) ? c.cor : PALETA_CORES[0] })));
+      if (resCaixinhas.data) setCaixinhas(resCaixinhas.data.filter((c: Caixinha) => !c.arquivado).map((c: Caixinha) => ({ ...c, cor: PALETA_CORES.includes(c.cor) ? c.cor : PALETA_CORES[0] })));
       if (resContas.data) setContas(resContas.data);
       setAgendamentosObjetivos((resAgendamentos.data ?? [])
         .filter((agendamento) => getMovimentoObjetivo(agendamento.descricao) !== null)
@@ -404,7 +410,7 @@ export default function CaixinhasScreen() {
     if (nomeCaixinha.trim() === "" || metaValor.trim() === "")
       return Alert.alert("Aviso", "Preenche o nome e a meta.");
     // Verificar limite de caixinhas do plano
-    const caixinhasAtivas = caixinhas.filter((c) => !(c as any).arquivado).length;
+    const caixinhasAtivas = caixinhas.filter((c) => !c.arquivado).length;
     if (!verificarLimite("caixinhas", caixinhasAtivas)) return;
     const valorNum = valorDaEntradaMoeda(metaValor);
     if (isNaN(valorNum) || valorNum < 1) return Alert.alert("Aviso", "A meta deve ser maior que R$ 1,00.");
@@ -628,7 +634,7 @@ export default function CaixinhasScreen() {
   };
 
   const objetivosDisponiveis = caixinhas.filter(
-    (caixa) => !caixa.bloqueado_plano && !(caixa as { arquivado?: boolean }).arquivado,
+    (caixa) => !caixa.bloqueado_plano && !caixa.arquivado,
   );
 
   const abrirConjunto = () => {
@@ -786,10 +792,54 @@ export default function CaixinhasScreen() {
   const totalResgatadoHist = movimentosFiltrados
     .filter((movimento) => getMovimentoObjetivo(movimento.descricao)?.operacao === "resgatar")
     .reduce((total, movimento) => total + Number(movimento.valor), 0);
-  const objetivosAlcancados = caixinhas.filter(
-    (caixa) => Number(caixa.saldo_atual) >= Number(caixa.meta_valor)
-  ).length;
-  const resumoProgresso = `${objetivosAlcancados} de ${caixinhas.length} objetivos alcançados`;
+  const { secoes, alcancados, total } = useMemo(() => agruparObjetivos(caixinhas), [caixinhas]);
+  const resumoProgresso = `${alcancados} de ${total} objetivos alcançados`;
+  const [objetivoConfirmacao, setObjetivoConfirmacao] = useState<Caixinha | null>(null);
+  const [celebracao, setCelebracao] = useState<string | null>(null);
+  const fecharCelebracao = useCallback(() => setCelebracao(null), []);
+
+  const confirmarObjetivo = async (caixa: Caixinha, dia: string) => {
+    const reabrir = caixa.status === "concluido";
+    const semConexao = "Concluir ou reabrir um objetivo exige conexão. Reconecte e tente novamente.";
+    const falha = "Não foi possível confirmar a alteração. Atualize os objetivos e tente novamente.";
+    try {
+      if (!IS_LOCAL_DEMO && await dispositivoSemConexao()) return semConexao;
+      const { data, error } = reabrir
+        ? await supabase.rpc("reabrir_objetivo", { p_goal_id: caixa.id })
+        : await supabase.rpc("concluir_objetivo", { p_goal_id: caixa.id, p_data: dia });
+      if (error) {
+        switch (error.message) {
+          case "FINFLOW_GOAL_FUTURE_DATE": return "Escolha uma data até hoje, no horário de São Paulo.";
+          case "FINFLOW_GOAL_ARCHIVED": return "Este objetivo está arquivado.";
+          case "FINFLOW_GOAL_ALREADY_COMPLETED": return "O objetivo já foi concluído. Atualize a lista.";
+          case "FINFLOW_GOAL_NOT_COMPLETED": return "O objetivo já está ativo. Atualize a lista.";
+          case "FINFLOW_GOAL_NOT_FOUND": return "Objetivo não encontrado ou sem acesso.";
+          default: return /network|fetch|offline|connection/i.test(error.message) ? semConexao : falha;
+        }
+      }
+      if (data?.status !== (reabrir ? "ativo" : "concluido") || Number(data.goal_id) !== caixa.id) return falha;
+      if (!reabrir && (!data.concluido_em || data.valor_concluido == null || data.meta_valor == null)) return falha;
+      setObjetivoConfirmacao(null);
+      setCaixinhas((lista) => lista.map((item) => item.id !== caixa.id ? item : {
+        ...item,
+        status: data.status,
+        concluido_em: data.concluido_em ?? null,
+        valor_concluido: data.valor_concluido ?? null,
+        saldo_atual: data.saldo_atual ?? item.saldo_atual,
+        meta_valor: data.meta_valor ?? item.meta_valor,
+      }));
+      if (celebracaoObjetivo(reabrir ? "reabrir" : "concluir").mostrar) {
+        setCelebracao(`${caixa.nome} concluído! ${fmtReais(Number(data.valor_concluido))} de ${fmtReais(Number(data.meta_valor))}`);
+      } else {
+        showToast("Objetivo reaberto.", "success");
+      }
+      DeviceEventEmitter.emit("finflow:objetivo-alterado");
+      void carregarDados();
+      return null;
+    } catch (erro) {
+      return /network|fetch|offline|connection/i.test(String(erro)) ? semConexao : falha;
+    }
+  };
 
   const alturaCabecalho = scrollY.interpolate({
     inputRange: [0, FinFlowTabHeader.expandedHeight - FinFlowTabHeader.compactHeight],
@@ -971,104 +1021,140 @@ export default function CaixinhasScreen() {
             </View>
           </TouchableOpacity>
         ) : (
-          caixinhas.map((caixa) => {
-            const bloqueado = !!caixa.bloqueado_plano;
-            const metaSegura = Math.max(Number(caixa.meta_valor), 0.01);
-            const porcentagem = Math.min((Number(caixa.saldo_atual) / metaSegura) * 100, 100);
-            const isCompleto = porcentagem === 100;
-            const previsaoAtePrazo = calcularPrevisaoObjetivo(caixa);
-            const previsaoAbaixoDaMeta = previsaoAtePrazo !== null
-              && previsaoAtePrazo < Number(caixa.meta_valor);
-            const corPrevisao = previsaoAbaixoDaMeta ? "#E76F51" : Cores.textoSecundario;
-            return (
-              <TouchableOpacity
-                key={caixa.id}
-                style={[styles.card, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda, opacity: bloqueado ? 0.55 : 1 }]}
-                onPress={() => !bloqueado && abrirOpcoes(caixa)}
-                activeOpacity={bloqueado ? 1 : 0.8}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: bloqueado }}
-                accessibilityLabel={`${caixa.nome}. Guardado: ${formatarReais(Number(caixa.saldo_atual))}. Meta: ${formatarReais(Number(caixa.meta_valor))}.${caixa.data_prazo && previsaoAtePrazo !== null ? ` Previsão na data-meta: ${formatarReais(previsaoAtePrazo)}${previsaoAbaixoDaMeta ? ", abaixo da meta" : ""}.` : ""}`}
-                accessibilityHint={bloqueado ? "Objetivo indisponível no plano atual" : "Abre as ações deste objetivo"}
-              >
-                <View style={styles.cardHeader}>
-                  <View style={styles.titleRow}>
-                    <View style={[styles.iconBox, { backgroundColor: caixa.cor }]}>
-                      <MaterialIcons name={caixa.icone as any} size={20} color="#FFF" />
-                    </View>
-                    <Text style={[styles.caixaName, { color: Cores.textoPrincipal }]}>{caixa.nome}</Text>
-                    {bloqueado && <MaterialIcons name="lock" size={14} color={Cores.textoSecundario} style={{ marginLeft: 6 }} />}
+          secoes.map(({ titulo, itens }) => (
+            <View key={titulo}>
+              <Text accessibilityRole="header" style={[styles.sectionHeading, { color: Cores.textoPrincipal }]}>{titulo}</Text>
+              {itens.length === 0 && <Text style={{ color: Cores.textoSecundario, marginBottom: 18 }}>Nenhum objetivo ativo.</Text>}
+              {itens.map((caixa) => {
+                const bloqueado = !!caixa.bloqueado_plano;
+                const metaSegura = Math.max(Number(caixa.meta_valor), 0.01);
+                const { concluido, alcancado: isCompleto, valor, progresso } = estadoObjetivo(caixa);
+                const porcentagem = progresso * 100;
+                const destaque = isCompleto && !concluido;
+                const previsaoAtePrazo = concluido ? null : calcularPrevisaoObjetivo(caixa);
+                const previsaoAbaixoDaMeta = previsaoAtePrazo !== null
+                  && previsaoAtePrazo < Number(caixa.meta_valor);
+                const corPrevisao = previsaoAbaixoDaMeta ? "#E76F51" : Cores.textoSecundario;
+                return (
+                  <View key={caixa.id} style={[styles.card, {
+                    backgroundColor: concluido ? novoTema.primarySoft : Cores.cardFundo,
+                    borderColor: isCompleto ? novoTema.primary : Cores.borda,
+                    borderWidth: destaque ? 2 : 1, opacity: bloqueado ? 0.55 : 1,
+                  }]}>
+                    <TouchableOpacity
+                      onPress={() => !bloqueado && abrirOpcoes(caixa)}
+                      activeOpacity={bloqueado ? 1 : 0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: bloqueado }}
+                      accessibilityLabel={`${caixa.nome}. ${concluido && caixa.concluido_em ? `Concluído em ${formatarDataPrazo(caixa.concluido_em)} com ${fmtReais(valor)}. ` : destaque ? "Meta alcançada. " : ""}Saldo atual: ${formatarReais(Number(caixa.saldo_atual))}. Meta: ${formatarReais(Number(caixa.meta_valor))}.${caixa.data_prazo && previsaoAtePrazo !== null ? ` Previsão na data-meta: ${formatarReais(previsaoAtePrazo)}${previsaoAbaixoDaMeta ? ", abaixo da meta" : ""}.` : ""}`}
+                      accessibilityHint={bloqueado ? "Objetivo indisponível no plano atual" : "Abre as ações deste objetivo"}
+                    >
+                      <View style={styles.cardHeader}>
+                        <View style={styles.titleRow}>
+                          <View style={[styles.iconBox, { backgroundColor: caixa.cor }]}>
+                            <MaterialIcons name={caixa.icone as any} size={20} color="#FFF" />
+                          </View>
+                          <Text style={[styles.caixaName, { color: Cores.textoPrincipal }]}>{caixa.nome}</Text>
+                          {bloqueado && <MaterialIcons name="lock" size={14} color={Cores.textoSecundario} style={{ marginLeft: 6 }} />}
+                        </View>
+                        {bloqueado ? (
+                          <Text style={{ fontSize: 10, color: Cores.textoSecundario, fontWeight: "600" }}>Bloqueado</Text>
+                        ) : (
+                          <Text style={[styles.caixaPercent, { color: Cores.textoSecundario }, isCompleto && { color: novoTema.primaryDark }]}>
+                            {Math.min(progresso < 1 ? 99 : 100, Math.round(porcentagem))}%
+                          </Text>
+                        )}
+                      </View>
+
+                      {isCompleto && (
+                        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: concluido ? novoTema.surface : novoTema.primarySoft }}>
+                            <MaterialIcons name="emoji-events" size={17} color={novoTema.primaryDark} />
+                            <Text style={{ color: novoTema.primaryDark, fontWeight: "800" }}>{concluido ? "Concluído" : "Meta alcançada"}</Text>
+                          </View>
+                          {concluido && caixa.concluido_em && <Text style={{ color: novoTema.text, fontWeight: "700" }}>{formatarDataPrazo(caixa.concluido_em)}</Text>}
+                        </View>
+                      )}
+                      <View style={[styles.valuesRow, { flexWrap: "wrap" }]}>
+                        <Text style={[styles.currentValue, { color: Cores.textoPrincipal }]}>
+                          {concluido ? `Concluído com ${fmtReais(valor)}` : formatarReais(valor)}
+                        </Text>
+                        <Text style={[styles.targetValue, { color: Cores.textoSecundario }]}>
+                          de {formatarReais(Number(caixa.meta_valor))}
+                        </Text>
+                      </View>
+
+                      {concluido && <Text style={{ color: novoTema.text, marginBottom: 10 }}>Saldo atual {fmtReais(Number(caixa.saldo_atual))}</Text>}
+                      <View style={[styles.progressBarBackground, { backgroundColor: Cores.barraFundo }]}>
+                        {/* Parte clara: até onde o objetivo chega na data-meta com o que está agendado. */}
+                        {!isCompleto && previsaoAtePrazo !== null && previsaoAtePrazo / metaSegura * 100 > porcentagem && (
+                          <View style={[styles.progressBarFill, { position: "absolute", left: 0, top: 0, opacity: 0.35, backgroundColor: caixa.cor, width: `${Math.min(previsaoAtePrazo / metaSegura * 100, 100)}%` }]} />
+                        )}
+                        <View style={[styles.progressBarFill, { backgroundColor: isCompleto ? novoTema.primary : caixa.cor, width: `${porcentagem}%` }]} />
+                      </View>
+
+                      {caixa.data_prazo && previsaoAtePrazo !== null && (
+                        <View
+                          style={[styles.forecastRow, { backgroundColor: previsaoAbaixoDaMeta ? "#E76F5118" : `${caixa.cor}14` }]}
+                          accessible
+                          accessibilityLabel={`Previsão até ${formatarDataPrazo(caixa.data_prazo)}: ${formatarReais(previsaoAtePrazo)}${previsaoAbaixoDaMeta ? ", abaixo da meta" : ""}`}
+                        >
+                          <MaterialIcons name="trending-up" size={13} color={previsaoAbaixoDaMeta ? "#E76F51" : caixa.cor} />
+                          <Text style={[styles.forecastText, { color: Cores.textoSecundario }]}>
+                            Previsto até {formatarDataPrazo(caixa.data_prazo)}:{" "}
+                            <Text style={{ color: corPrevisao, fontWeight: "800" }}>{formatarReais(previsaoAtePrazo)}</Text>
+                            {previsaoAbaixoDaMeta && <Text style={{ color: corPrevisao }}> · abaixo da meta</Text>}
+                          </Text>
+                        </View>
+                      )}
+
+                      {caixa.data_prazo && !isCompleto && (() => {
+                        const dias = diasAteData(caixa.data_prazo);
+                        const cor = corPrazo(dias);
+                        const label = dias < 0 ? "Prazo vencido" : dias === 0 ? "Prazo hoje!" : `${dias} dia${dias === 1 ? "" : "s"} restantes`;
+                        return (
+                          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}>
+                            <MaterialIcons name="event" size={12} color={cor} style={{ marginRight: 4 }} />
+                            <Text style={{ color: cor, fontSize: 11, fontWeight: "600" }}>{label}</Text>
+                          </View>
+                        );
+                      })()}
+
+                    </TouchableOpacity>
+                    {!bloqueado && (
+                      <>
+                        {/* Só o dono conclui ou reabre (regra do banco). */}
+                        {caixa.user_id === session?.user?.id && (
+                          <TouchableOpacity accessibilityRole="button" onPress={() => setObjetivoConfirmacao(caixa)}
+                            style={{ marginTop: 12, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: destaque ? FinFlowColors.primaryDark : novoTema.surfaceMuted }}>
+                            <Text style={{ color: destaque ? "#FFF" : novoTema.primaryDark, fontWeight: "800" }}>{concluido ? "Reabrir objetivo" : "Concluir objetivo"}</Text>
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          onPress={() => abrirSaldoReal(caixa)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Atualizar saldo real de ${caixa.nome}`}
+                          style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 10, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: "#2A9D8F66", backgroundColor: "#2A9D8F1A" }}
+                        >
+                          <MaterialIcons name="trending-up" size={16} color="#2A9D8F" style={{ marginRight: 6 }} />
+                          <Text style={{ color: "#2A9D8F", fontWeight: "800", fontSize: 13 }}>Atualizar saldo real</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
-                  {bloqueado ? (
-                    <Text style={{ fontSize: 10, color: Cores.textoSecundario, fontWeight: "600" }}>Bloqueado</Text>
-                  ) : (
-                    <Text style={[styles.caixaPercent, { color: Cores.textoSecundario }, isCompleto && { color: "#2A9D8F" }]}>
-                      {isCompleto ? "100% 🎉" : `${porcentagem.toFixed(0)}%`}
-                    </Text>
-                  )}
-                </View>
-
-                <View style={styles.valuesRow}>
-                  <Text style={[styles.currentValue, { color: Cores.textoPrincipal }]}>
-                    {formatarReais(Number(caixa.saldo_atual))}
-                  </Text>
-                  <Text style={[styles.targetValue, { color: Cores.textoSecundario }]}>
-                    de {formatarReais(Number(caixa.meta_valor))}
-                  </Text>
-                </View>
-
-                <View style={[styles.progressBarBackground, { backgroundColor: Cores.barraFundo }]}>
-                  {/* Parte clara: até onde o objetivo chega na data-meta com o que está agendado. */}
-                  {!isCompleto && previsaoAtePrazo !== null && previsaoAtePrazo / metaSegura * 100 > porcentagem && (
-                    <View style={[styles.progressBarFill, { position: "absolute", left: 0, top: 0, opacity: 0.35, backgroundColor: caixa.cor, width: `${Math.min(previsaoAtePrazo / metaSegura * 100, 100)}%` }]} />
-                  )}
-                  <View style={[styles.progressBarFill, { backgroundColor: isCompleto ? "#2A9D8F" : caixa.cor, width: `${porcentagem}%` }]} />
-                </View>
-
-                {caixa.data_prazo && previsaoAtePrazo !== null && (
-                  <View
-                    style={[styles.forecastRow, { backgroundColor: previsaoAbaixoDaMeta ? "#E76F5118" : `${caixa.cor}14` }]}
-                    accessible
-                    accessibilityLabel={`Previsão até ${formatarDataPrazo(caixa.data_prazo)}: ${formatarReais(previsaoAtePrazo)}${previsaoAbaixoDaMeta ? ", abaixo da meta" : ""}`}
-                  >
-                    <MaterialIcons name="trending-up" size={13} color={previsaoAbaixoDaMeta ? "#E76F51" : caixa.cor} />
-                    <Text style={[styles.forecastText, { color: Cores.textoSecundario }]}>
-                      Previsto até {formatarDataPrazo(caixa.data_prazo)}:{" "}
-                      <Text style={{ color: corPrevisao, fontWeight: "800" }}>{formatarReais(previsaoAtePrazo)}</Text>
-                      {previsaoAbaixoDaMeta && <Text style={{ color: corPrevisao }}> · abaixo da meta</Text>}
-                    </Text>
-                  </View>
-                )}
-
-                {caixa.data_prazo && !isCompleto && (() => {
-                  const dias = diasAteData(caixa.data_prazo);
-                  const cor = corPrazo(dias);
-                  const label = dias < 0 ? "Prazo vencido" : dias === 0 ? "Prazo hoje!" : `${dias} dia${dias === 1 ? "" : "s"} restantes`;
-                  return (
-                    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}>
-                      <MaterialIcons name="event" size={12} color={cor} style={{ marginRight: 4 }} />
-                      <Text style={{ color: cor, fontSize: 11, fontWeight: "600" }}>{label}</Text>
-                    </View>
-                  );
-                })()}
-
-                {!bloqueado && (
-                  <TouchableOpacity
-                    onPress={() => abrirSaldoReal(caixa)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Atualizar saldo real de ${caixa.nome}`}
-                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 10, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: "#2A9D8F66", backgroundColor: "#2A9D8F1A" }}
-                  >
-                    <MaterialIcons name="trending-up" size={16} color="#2A9D8F" style={{ marginRight: 6 }} />
-                    <Text style={{ color: "#2A9D8F", fontWeight: "800", fontSize: 13 }}>Atualizar saldo real</Text>
-                  </TouchableOpacity>
-                )}
-              </TouchableOpacity>
-            );
-          })
+                );
+              })}
+            </View>
+          ))
         )}
       </Animated.ScrollView>
       </View>
+
+      {objetivoConfirmacao && (
+        <ConfirmacaoObjetivo objetivo={objetivoConfirmacao} tema={novoTema}
+          fechar={() => setObjetivoConfirmacao(null)} confirmar={(dia) => confirmarObjetivo(objetivoConfirmacao, dia)} />
+      )}
+      {celebracao && <CelebracaoObjetivo mensagem={celebracao} tema={novoTema} fechar={fecharCelebracao} />}
 
       {/* MODAL OPÇÕES */}
       {modalOpcoesVisivel && (

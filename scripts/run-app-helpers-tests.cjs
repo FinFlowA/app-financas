@@ -49,6 +49,35 @@ assert.deepEqual(rotacoesAnel(2), rotacoesAnel(1), "Fração acima de 1 é limit
 
 // Lembretes de vencimento agendados com antecedência.
 const lembretes = carregar("lib/lembretes-vencimento.ts");
+
+const { estadoObjetivo, agruparObjetivos, celebracaoObjetivo, hojeEmSaoPaulo } = carregar("lib/objetivos-conclusao.ts");
+const ativo = { status: "ativo", nome: "Viagem", meta_valor: 100, saldo_atual: 100, data_prazo: "2027-01-04" };
+const abaixo = { ...ativo, saldo_atual: 79.75 };
+assert.equal(estadoObjetivo(ativo).alcancado, true);
+assert.equal(estadoObjetivo(ativo).concluido, false);
+assert.equal(estadoObjetivo(abaixo).alcancado, false);
+assert.equal(estadoObjetivo(abaixo).falta, 20.25);
+const feito = { ...abaixo, status: "concluido", concluido_em: "2027-01-01", valor_concluido: 79.75 };
+const zerado = { ...feito, saldo_atual: 0 };
+assert.deepEqual(estadoObjetivo(zerado), { concluido: true, alcancado: true, valor: 79.75, progresso: 0.7975, falta: 20.25 });
+assert.equal(agruparObjetivos([feito]).alcancados, agruparObjetivos([zerado]).alcancados);
+const anterior = { ...feito, concluido_em: "2026-12-31" };
+const arquivado = { ...feito, arquivado: true };
+const gruposObjetivos = agruparObjetivos([anterior, ativo, arquivado, zerado, abaixo]);
+assert.equal(gruposObjetivos.alcancados, 3);
+assert.equal(gruposObjetivos.total, 4);
+assert.deepEqual(gruposObjetivos.secoes, [
+  { titulo: "Ativos", itens: [ativo, abaixo] },
+  { titulo: "Concluídos em 2027", itens: [zerado] },
+  { titulo: "Concluídos em 2026", itens: [anterior] },
+]);
+assert.deepEqual(celebracaoObjetivo("carregar", false), { mostrar: false, confete: false });
+assert.deepEqual(celebracaoObjetivo("reabrir", false), { mostrar: false, confete: false });
+assert.deepEqual(celebracaoObjetivo("concluir", false), { mostrar: true, confete: true });
+assert.deepEqual(celebracaoObjetivo("concluir", true), { mostrar: true, confete: false });
+assert.equal(hojeEmSaoPaulo(new Date("2027-01-01T02:59:00Z")), "2026-12-31");
+assert.deepEqual([ativo, abaixo, zerado, { ...abaixo, arquivado: true }].filter(lembretes.objetivoPendente), [abaixo]);
+
 const agora = new Date(2026, 9, 1, 10, 30); // 01/10/2026 10h30
 const transacoes = [
   { status: "pendente", tipo: "despesa", data_vencimento: "2026-10-01" },

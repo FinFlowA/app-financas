@@ -3,6 +3,8 @@ import { Platform } from "react-native";
 import {
   mensagemLimiteCartao,
   mensagemPrazoObjetivo,
+  objetivoPendente,
+  type ObjetivoLembrete,
   montarLembretesAtraso,
   montarLembretesVencimento,
   proximoHorario,
@@ -439,7 +441,7 @@ export async function cancelarNotificacoesOpcionais(userId?: string | null): Pro
 async function executarAgendamentoNotificacoesDoApp(
   transacoes: { status: string; data_vencimento: string; tipo: string }[],
   userId: string,
-  caixinhas?: { nome: string; meta_valor: number; saldo_atual: number; data_prazo?: string }[],
+  caixinhas?: ObjetivoLembrete[],
   cartoes?: { id?: number; nome: string; dia_vencimento: number; dia_fechamento: number; limite?: number; limite_usado?: number; faturas_pendentes?: string[] }[],
   dadosCompletos = false
 ) {
@@ -499,7 +501,7 @@ async function executarAgendamentoNotificacoesDoApp(
         // Muda quando a regra de agendamento muda, para refazer a agenda do dia.
         regra: "agenda-v3-sem-aviso-na-abertura",
         transacoes: transacoes.map((t) => [t.status, t.data_vencimento, t.tipo]).sort(),
-        caixinhas: (caixinhas ?? []).map((c) => [c.nome, c.meta_valor, c.saldo_atual, c.data_prazo]).sort(),
+        caixinhas: (caixinhas ?? []).filter(objetivoPendente).map((c) => [c.nome, c.meta_valor, c.saldo_atual, c.data_prazo]).sort(),
         cartoes: (cartoes ?? []).map((c) => [c.id, c.nome, c.dia_vencimento, c.dia_fechamento, c.limite, c.limite_usado, ...(c.faturas_pendentes ?? []).sort()]).sort(),
         preferencias,
       });
@@ -563,10 +565,8 @@ async function executarAgendamentoNotificacoesDoApp(
     // Notificações de prazo das caixinhas
     if (preferencias.prazoObjetivos && caixinhas && caixinhas.length > 0) {
       const MARCOS_DIAS = [30, 7, 3, 1, 0];
-      for (const caixa of caixinhas) {
+      for (const caixa of caixinhas.filter(objetivoPendente)) {
         if (!caixa.data_prazo) continue;
-        const isCompleto = Number(caixa.saldo_atual) >= Number(caixa.meta_valor);
-        if (isCompleto) continue;
         const p = caixa.data_prazo.split("-");
         const prazo = new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2]));
         prazo.setHours(9, 0, 0, 0);
@@ -685,7 +685,7 @@ let filaAgendamentoNotificacoes: Promise<void> = Promise.resolve();
 export function agendarNotificacoesDoApp(
   transacoes: { status: string; data_vencimento: string; tipo: string }[],
   userId: string,
-  caixinhas?: { nome: string; meta_valor: number; saldo_atual: number; data_prazo?: string }[],
+  caixinhas?: ObjetivoLembrete[],
   cartoes?: { id?: number; nome: string; dia_vencimento: number; dia_fechamento: number; limite?: number; limite_usado?: number; faturas_pendentes?: string[] }[],
   dadosCompletos = false,
 ): Promise<void> {

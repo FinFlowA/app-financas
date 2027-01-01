@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
+import CelebracaoObjetivo from "@/components/celebracao-objetivo";
+import {
+  celebracaoDaConclusao, contarMetasAlcancadas, estadoDoCard, faltaParaMeta,
+  progressoDoCard, separarObjetivos, valorAlcancado, type Celebracao,
+} from "@/lib/objetivos-conclusao";
 import CurrencyInput from "@/components/ui/currency-input";
 import FinancialIcon from "@/components/ui/financial-icon";
 import { hojeEmSaoPaulo } from "@/lib/date";
@@ -11,6 +16,8 @@ import { useRequestId } from "@/lib/use-request-id";
 import {
   alterarCompartilhamentoObjetivo,
   alterarEstadoObjetivo,
+  concluirObjetivo,
+  reabrirObjetivo,
   criarObjetivo,
   editarObjetivo,
   movimentarObjetivo,
@@ -37,6 +44,7 @@ export type ObjetivoComPrevisao = Caixinha & {
 
 type Painel =
   | { tipo: "novo" }
+  | { tipo: "concluir" | "reabrir"; objetivo: ObjetivoComPrevisao }
   | { tipo: "editar"; objetivo: ObjetivoComPrevisao }
   | { tipo: "movimentar"; objetivo: ObjetivoComPrevisao; operacao: "guardar" | "resgatar" }
   | { tipo: "historico"; objetivo: ObjetivoComPrevisao }
@@ -44,7 +52,7 @@ type Painel =
   | { tipo: "saldoRealConjunto" }
   | null;
 
-type Acao = (formData: FormData) => Promise<{ erro: string | null }>;
+type Acao = (formData: FormData) => Promise<{ erro: string | null; data?: unknown }>;
 type Executar = (acao: Acao, formData: FormData, sucesso: string) => void;
 
 const subscribeToNothing = () => () => undefined;
@@ -527,6 +535,43 @@ function FormularioSaldoRealConjunto({
   );
 }
 
+function ConfirmacaoObjetivo({ objetivo, concluir, pending, executar, fechar }: {
+  objetivo: ObjetivoComPrevisao;
+  concluir: boolean;
+  pending: boolean;
+  executar: Executar;
+  fechar: () => void;
+}) {
+  const hoje = hojeEmSaoPaulo();
+  const falta = faltaParaMeta(objetivo.meta_valor, objetivo.saldo_atual);
+  return (
+    <form className="space-y-4 text-sm text-foreground" action={(dados) => concluir
+      ? executar(concluirObjetivo, dados, "Objetivo concluído.")
+      : executar(reabrirObjetivo, dados, "Objetivo reaberto.")}>
+      <input type="hidden" name="goal_id" value={objetivo.id} />
+      <p className="text-lg font-bold">{objetivo.nome}</p>
+      {concluir ? (
+        <>
+          <p data-private-value="true">Meta <strong>{formatarReais(Number(objetivo.meta_valor))}</strong> · Saldo atual <strong>{formatarReais(Number(objetivo.saldo_atual))}</strong></p>
+          {falta > 0 && <p data-private-value="true" className="rounded-xl bg-orange/10 p-3 font-semibold text-orange">Faltam {formatarReais(falta)} para a meta. Você pode concluir mesmo assim.</p>}
+          <Field titulo="Data da conclusão">
+            <input type="date" name="date" required defaultValue={hoje} max={hoje} className={inputClass()} />
+          </Field>
+          <p className="text-foreground-muted">O valor alcançado será o saldo atual, mesmo se você escolher uma data anterior.</p>
+        </>
+      ) : (
+        <p>Ao reabrir, o objetivo volta aos ativos e perde a data e o valor da conclusão. O saldo e as movimentações serão mantidos.</p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <button disabled={pending} className="ff-focus rounded-full bg-primary px-5 py-3 font-bold text-white disabled:opacity-50">
+          {pending ? "Salvando..." : concluir ? "Concluir objetivo" : "Reabrir objetivo"}
+        </button>
+        <button type="button" disabled={pending} onClick={fechar} className="ff-focus rounded-full border border-border px-5 py-3 font-bold">Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export default function ObjetivosManager({
   objetivos,
   contas,
@@ -546,11 +591,12 @@ export default function ObjetivosManager({
     acao: "archive_goal" | "delete_goal";
   } | null>(null);
   const [pending, startTransition] = useTransition();
-  const ativos = objetivos.filter((item) => !item.arquivado);
-  const arquivados = objetivos.filter((item) => item.arquivado);
-  const totalGuardado = ativos.reduce((total, item) => total + Number(item.saldo_atual), 0);
-  const previstoFimAno = ativos.reduce((total, item) => total + Number(item.previstoFimAno), 0);
-  const atingidos = ativos.filter((item) => Number(item.saldo_atual) >= Number(item.meta_valor)).length;
+  const [celebracao, setCelebracao] = useState<Celebracao | null>(null);
+  const { ativos, concluidosPorAno, arquivados } = separarObjetivos(objetivos);
+  const reservas = objetivos.filter((item) => !item.arquivado);
+  const totalGuardado = reservas.reduce((total, item) => total + Number(item.saldo_atual), 0);
+  const previstoFimAno = reservas.reduce((total, item) => total + Number(item.previstoFimAno), 0);
+  const { alcancadas, total } = contarMetasAlcancadas(objetivos);
 
   function executar(acao: Acao, formData: FormData, sucesso: string) {
     setErro(null);
@@ -563,7 +609,11 @@ export default function ObjetivosManager({
       }
       setPainel(null);
       setConfirmar(null);
-      setAviso(sucesso);
+      const conquista = acao === concluirObjetivo && painel?.tipo === "concluir"
+        ? celebracaoDaConclusao(resultado, painel.objetivo)
+        : null;
+      setCelebracao(conquista);
+      setAviso(conquista ? null : sucesso);
     });
   }
 
@@ -573,7 +623,150 @@ export default function ObjetivosManager({
     setPainel(proximo);
   }
 
-  const painelTitulo = painel?.tipo === "novo"
+  function renderizarObjetivo(objetivo: ObjetivoComPrevisao) {
+    const meta = Math.max(Number(objetivo.meta_valor), 0.01);
+    const estado = estadoDoCard(objetivo);
+    const concluido = estado === "concluido";
+    const atingido = estado === "meta_alcancada";
+    const percentual = progressoDoCard(objetivo);
+    const proprio = objetivo.user_id === userId;
+    const previsaoMetaAbaixo = objetivo.previstoMeta !== null && objetivo.previstoMeta < meta;
+    const percentualPrevisto = objetivo.previstoMeta === null ? 0 : Math.min(100, Math.max(0, objetivo.previstoMeta / meta * 100));
+    const historicoAberto = painel?.tipo === "historico" && painel.objetivo.id === objetivo.id;
+    return (
+      <article key={objetivo.id} className={`group relative overflow-hidden rounded-[20px] border ${concluido ? "border-primary/40 bg-gradient-to-br from-primary-soft to-surface" : atingido ? "border-primary bg-surface ring-2 ring-primary/20" : "border-border bg-surface"} p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] transition duration-300 hover:border-primary/25 hover:shadow-[0_18px_44px_rgba(0,0,0,0.11)]`}>
+        <div aria-hidden="true" className="absolute -right-16 -top-20 h-44 w-44 rounded-full opacity-[0.08] blur-2xl transition group-hover:opacity-[0.14]" style={{ backgroundColor: objetivo.cor }} />
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="relative flex min-w-0 gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/5 text-xl shadow-sm" style={{ backgroundColor: `${objetivo.cor}22`, color: objetivo.cor }}>
+              <FinancialIcon name={objetivo.icone} size={22} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate font-extrabold text-foreground">{objetivo.nome}</h2>
+              {(concluido || atingido) && (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-1 text-xs font-extrabold text-primary">
+                  <span aria-hidden="true">🏆</span>{concluido ? "Concluído" : "Meta alcançada"}
+                </span>
+              )}
+              {concluido && objetivo.concluido_em && (
+                <p className="mt-1 text-sm font-bold text-foreground">{formatarData(objetivo.concluido_em)}</p>
+              )}
+              {!concluido && objetivo.data_prazo && <p className="text-xs text-foreground-muted">Meta para {formatarData(objetivo.data_prazo)}</p>}
+            </div>
+          </div>
+          {proprio ? (
+            <button type="button" onClick={() => abrirPainel({ tipo: "editar", objetivo })} className="ff-focus relative rounded-full bg-surface-muted px-3 py-1.5 text-xs font-bold text-foreground transition hover:bg-primary-soft hover:text-primary">
+              Editar
+            </button>
+          ) : (
+            <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-bold text-primary-dark">Compartilhado</span>
+          )}
+        </div>
+        <div className="relative mb-2 mt-4 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-surface-muted p-3">
+          <div><span className="block text-[10px] font-extrabold uppercase tracking-[.12em] text-foreground-muted">{concluido ? "Concluído com" : "Guardado"}</span><strong data-private-value="true" className="text-2xl font-black tracking-tight text-foreground">{formatarReais(valorAlcancado(objetivo))}</strong>
+            {concluido && <p data-private-value="true" className="text-sm font-semibold text-foreground-muted">Saldo atual {formatarReais(Number(objetivo.saldo_atual))}</p>}
+            {objetivo.rendimentoTotal > 0 && <span data-private-value="true" className="block text-[11px] font-bold text-primary">+{formatarReais(objetivo.rendimentoTotal)} de rendimento</span>}</div>
+          <div className="text-right"><strong className="block text-sm text-foreground">{Math.round(percentual)}%</strong><span className="text-[11px] text-foreground-muted">Meta {formatarReais(meta)}</span></div>
+        </div>
+        <div className="relative h-2.5 overflow-hidden rounded-full bg-surface-muted">
+          {/* Parte clara: até onde o objetivo chega na data-meta com o que está agendado. */}
+          {!concluido && percentualPrevisto > percentual && <div aria-hidden="true" className="absolute inset-y-0 left-0 rounded-full opacity-35 transition-[width] duration-500" style={{ width: `${percentualPrevisto}%`, backgroundColor: objetivo.cor }} />}
+          <div className="relative h-full rounded-full transition-[width] duration-500" style={{ width: `${percentual}%`, backgroundColor: objetivo.cor }} />
+        </div>
+        {!concluido && <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold text-foreground-muted">
+          {objetivo.previstoMeta !== null && (
+            <span className="rounded-lg border border-border bg-surface-muted px-3 py-2"
+              data-private-value="true"
+              aria-label={`Previsão na data-meta: ${formatarReais(objetivo.previstoMeta)}${previsaoMetaAbaixo ? ", abaixo da meta" : ""}`}
+            >
+              <small className="block text-[10px] uppercase tracking-wide">Na data-meta</small>
+              <strong className={previsaoMetaAbaixo ? "text-red" : "text-foreground-muted"}>
+                {formatarReais(objetivo.previstoMeta)}
+              </strong>
+              {previsaoMetaAbaixo && <span className="block text-[10px] text-red">Abaixo da meta</span>}
+            </span>
+          )}
+          <span data-private-value="true" className="rounded-lg border border-border bg-surface-muted px-3 py-2"><small className="block text-[10px] uppercase tracking-wide">Fim do ano</small><strong className="text-foreground">{formatarReais(objetivo.previstoFimAno)}</strong></span>
+        </div>}
+        {/* Só o dono conclui ou reabre (regra do banco). */}
+        {proprio && <button type="button" aria-haspopup="dialog" disabled={pending}
+          onClick={() => abrirPainel({ tipo: concluido ? "reabrir" : "concluir", objetivo })}
+          className={`ff-focus relative mt-4 w-full rounded-xl border px-3 py-3 text-sm font-extrabold transition disabled:opacity-50 ${atingido
+            ? "border-primary bg-primary text-white hover:bg-primary-dark"
+            : "border-primary/30 bg-surface text-primary hover:bg-primary-soft"}`}>
+          {concluido ? "Reabrir objetivo" : "Concluir objetivo"}
+        </button>}
+        <div role="group" aria-label={`Ações do objetivo ${objetivo.nome}`} className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "movimentar", objetivo, operacao: "guardar" })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(22,150,110,0.2)] transition hover:-translate-y-0.5 hover:bg-primary-dark hover:shadow-[0_12px_24px_rgba(22,150,110,0.26)]">
+            <GoalActionIcon action="save" /> Guardar
+          </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "movimentar", objetivo, operacao: "resgatar" })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-orange/35 bg-orange/10 px-3 py-2.5 text-xs font-extrabold text-orange transition hover:-translate-y-0.5 hover:border-orange/55 hover:bg-orange/15">
+            <GoalActionIcon action="withdraw" /> Resgatar
+          </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "saldoReal", objetivo })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-mint/40 bg-mint/10 px-3 py-2.5 text-xs font-extrabold text-mint transition hover:-translate-y-0.5 hover:border-mint/70 hover:bg-mint/20">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg> Saldo real
+          </button>
+          <button type="button" aria-expanded={historicoAberto} onClick={() => historicoAberto ? setPainel(null) : abrirPainel({ tipo: "historico", objetivo })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-muted px-3 py-2.5 text-xs font-extrabold text-foreground transition hover:-translate-y-0.5 hover:border-primary/35 hover:bg-primary-soft hover:text-primary">
+            <GoalActionIcon action="history" /> Histórico
+          </button>
+        </div>
+        {historicoAberto && (
+          <section className="relative mt-4 border-t border-border pt-4" aria-label={`Histórico realizado de ${objetivo.nome}`}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h3 className="text-sm font-extrabold text-foreground">Histórico realizado</h3>
+              <button type="button" onClick={() => setPainel(null)} className="ff-focus text-xs font-bold text-foreground-muted transition hover:text-primary">Fechar</button>
+            </div>
+            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+              {objetivo.movimentos.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-muted px-3 py-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{item.descricao}</p>
+                    <p className="text-xs text-foreground-muted">{formatarData(item.data)} · Realizado</p>
+                  </div>
+                  <p data-private-value="true" className={`font-extrabold ${item.operacao === "resgatar" ? "text-orange" : "text-primary"}`}>
+                    {item.operacao === "resgatar" ? "−" : "+"}{formatarReais(item.valor)}
+                  </p>
+                </div>
+              ))}
+              {objetivo.movimentos.length === 0 && (
+                <p className="rounded-xl bg-surface-muted px-3 py-4 text-sm text-foreground-muted">Ainda não há movimentações realizadas neste objetivo.</p>
+              )}
+            </div>
+          </section>
+        )}
+        {proprio && partnerName && (
+          <form
+            action={(formData) => executar(
+              alterarCompartilhamentoObjetivo,
+              formData,
+              objetivo.compartilhado ? "Objetivo agora é privado." : "Objetivo compartilhado com seu parceiro.",
+            )}
+            className="mt-3 rounded-ff-sm border border-border bg-surface-muted p-3"
+          >
+            <RequestId key={`sharing-${objetivo.id}-${objetivo.version}-${objetivo.compartilhado}`} />
+            <input type="hidden" name="goal_id" value={objetivo.id} />
+            <input type="hidden" name="expected_version" value={objetivo.version ?? 1} />
+            <input type="hidden" name="shared" value={objetivo.compartilhado ? "false" : "true"} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-foreground">{objetivo.compartilhado ? `Visível para ${partnerName}` : "Objetivo privado"}</p>
+                <p className="mt-0.5 text-xs text-foreground-muted">{objetivo.compartilhado ? "Somente o titular pode retirar o compartilhamento." : "Compartilhe apenas o objetivo que deseja acompanhar em conjunto."}</p>
+              </div>
+              <button disabled={pending} className={`rounded-ff-sm px-3 py-2 text-xs font-bold disabled:opacity-50 ${objetivo.compartilhado ? "border border-border bg-surface text-foreground" : "bg-primary text-white"}`}>
+                {pending ? "Salvando..." : objetivo.compartilhado ? "Tornar privado" : `Compartilhar com ${partnerName}`}
+              </button>
+            </div>
+          </form>
+        )}
+      </article>
+    );
+  }
+
+  const painelTitulo = painel?.tipo === "concluir"
+    ? "Concluir objetivo"
+    : painel?.tipo === "reabrir"
+    ? "Reabrir objetivo"
+    : painel?.tipo === "novo"
     ? "Novo objetivo"
     : painel?.tipo === "editar"
       ? "Editar objetivo"
@@ -589,6 +782,7 @@ export default function ObjetivosManager({
 
   return (
     <div className="w-full">
+      {celebracao && <CelebracaoObjetivo conquista={celebracao} fechar={() => setCelebracao(null)} />}
       <header className="ff-page-hero mb-6 px-5 py-6 sm:px-7 sm:py-7">
         <div aria-hidden="true" className="absolute bottom-0 right-8 flex h-32 items-end gap-2 opacity-20"><span className="h-8 w-7 rounded-t-lg bg-mint" /><span className="h-14 w-7 rounded-t-lg bg-mint" /><span className="h-20 w-7 rounded-t-lg bg-mint" /><span className="h-28 w-7 rounded-t-lg bg-mint" /></div>
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -598,7 +792,7 @@ export default function ObjetivosManager({
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/72">Transforme planos em progresso visível e movimente cada reserva com segurança.</p>
           </div>
           <div className="flex flex-wrap gap-2 self-start">
-          {ativos.length > 1 && (
+          {reservas.length > 1 && (
             <button
               type="button"
               aria-haspopup="dialog"
@@ -621,7 +815,7 @@ export default function ObjetivosManager({
         <div className="relative mt-6 grid gap-2 sm:grid-cols-3">
           <div className="rounded-2xl border border-white/10 bg-black/15 p-4 backdrop-blur-sm"><p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">Total guardado</p><p data-private-value="true" className="mt-1 text-2xl font-black">{formatarReais(totalGuardado)}</p></div>
           <div className="rounded-2xl border border-white/10 bg-black/15 p-4 backdrop-blur-sm"><p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">Previsto no fim do ano</p><p data-private-value="true" className="mt-1 text-xl font-black text-mint">{formatarReais(previstoFimAno)}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-black/15 p-4 backdrop-blur-sm"><p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">Metas alcançadas</p><p className="mt-1 text-xl font-black">{atingidos} <span className="text-sm font-bold text-white/55">de {ativos.length}</span></p></div>
+          <div className="rounded-2xl border border-white/10 bg-black/15 p-4 backdrop-blur-sm"><p className="text-[10px] font-extrabold uppercase tracking-wider text-white/60">Metas alcançadas</p><p className="mt-1 text-xl font-black">{alcancadas} <span className="text-sm font-bold text-white/55">de {total}</span></p></div>
         </div>
       </header>
 
@@ -643,6 +837,10 @@ export default function ObjetivosManager({
               {erro}
             </p>
           )}
+          {(painel.tipo === "concluir" || painel.tipo === "reabrir") && (
+            <ConfirmacaoObjetivo objetivo={painel.objetivo} concluir={painel.tipo === "concluir"}
+              pending={pending} executar={executar} fechar={() => setPainel(null)} />
+          )}
           {painel.tipo === "novo" && (
             <FormularioObjetivo pending={pending} executar={executar} fechar={() => setPainel(null)} partnerName={partnerName} />
           )}
@@ -655,7 +853,7 @@ export default function ObjetivosManager({
             </div>
           )}
           {painel.tipo === "saldoRealConjunto" && (
-            <FormularioSaldoRealConjunto objetivos={ativos} pending={pending} executar={executar} />
+            <FormularioSaldoRealConjunto objetivos={reservas} pending={pending} executar={executar} />
           )}
           {painel.tipo === "saldoReal" && (
             <FormularioSaldoReal objetivo={painel.objetivo} pending={pending} executar={executar} />
@@ -672,132 +870,20 @@ export default function ObjetivosManager({
         </ObjectiveActionModal>
       )}
 
-      <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold text-foreground">Seus objetivos</h2><span className="rounded-full bg-surface-muted px-3 py-1 text-xs font-bold text-foreground-muted">{ativos.length} {ativos.length === 1 ? "ativo" : "ativos"}</span></div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {ativos.map((objetivo) => {
-          const meta = Math.max(Number(objetivo.meta_valor), 0.01);
-          const percentual = Math.min(100, Math.max(0, Number(objetivo.saldo_atual) / meta * 100));
-          const proprio = objetivo.user_id === userId;
-          const previsaoMetaAbaixo = objetivo.previstoMeta !== null && objetivo.previstoMeta < meta;
-          const percentualPrevisto = objetivo.previstoMeta === null ? 0 : Math.min(100, Math.max(0, objetivo.previstoMeta / meta * 100));
-          const historicoAberto = painel?.tipo === "historico" && painel.objetivo.id === objetivo.id;
-          return (
-            <article key={objetivo.id} className="group relative overflow-hidden rounded-[20px] border border-border bg-surface p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] transition duration-300 hover:border-primary/25 hover:shadow-[0_18px_44px_rgba(0,0,0,0.11)]">
-              <div aria-hidden="true" className="absolute -right-16 -top-20 h-44 w-44 rounded-full opacity-[0.08] blur-2xl transition group-hover:opacity-[0.14]" style={{ backgroundColor: objetivo.cor }} />
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div className="relative flex min-w-0 gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/5 text-xl shadow-sm" style={{ backgroundColor: `${objetivo.cor}22`, color: objetivo.cor }}>
-                    <FinancialIcon name={objetivo.icone} size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="truncate font-extrabold text-foreground">{objetivo.nome}</h2>
-                    {objetivo.data_prazo && <p className="text-xs text-foreground-muted">Meta para {formatarData(objetivo.data_prazo)}</p>}
-                  </div>
-                </div>
-                {proprio ? (
-                  <button type="button" onClick={() => abrirPainel({ tipo: "editar", objetivo })} className="ff-focus relative rounded-full bg-surface-muted px-3 py-1.5 text-xs font-bold text-foreground transition hover:bg-primary-soft hover:text-primary">
-                    Editar
-                  </button>
-                ) : (
-                  <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-bold text-primary-dark">Compartilhado</span>
-                )}
-              </div>
-              <div className="relative mb-2 mt-4 flex items-end justify-between gap-3 rounded-xl bg-surface-muted p-3">
-                <div><span className="block text-[10px] font-extrabold uppercase tracking-[.12em] text-foreground-muted">Guardado</span><strong data-private-value="true" className="text-2xl font-black tracking-tight text-foreground">{formatarReais(Number(objetivo.saldo_atual))}</strong>{objetivo.rendimentoTotal > 0 && <span data-private-value="true" className="block text-[11px] font-bold text-primary">+{formatarReais(objetivo.rendimentoTotal)} de rendimento</span>}</div>
-                <div className="text-right"><strong className="block text-sm text-foreground">{Math.round(percentual)}%</strong><span className="text-[11px] text-foreground-muted">Meta {formatarReais(meta)}</span></div>
-              </div>
-              <div className="relative h-2.5 overflow-hidden rounded-full bg-surface-muted">
-                {/* Parte clara: até onde o objetivo chega na data-meta com o que está agendado. */}
-                {percentualPrevisto > percentual && <div aria-hidden="true" className="absolute inset-y-0 left-0 rounded-full opacity-35 transition-[width] duration-500" style={{ width: `${percentualPrevisto}%`, backgroundColor: objetivo.cor }} />}
-                <div className="relative h-full rounded-full transition-[width] duration-500" style={{ width: `${percentual}%`, backgroundColor: objetivo.cor }} />
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold text-foreground-muted">
-                {objetivo.previstoMeta !== null && (
-                  <span className="rounded-lg border border-border bg-surface-muted px-3 py-2"
-                    data-private-value="true"
-                    aria-label={`Previsão na data-meta: ${formatarReais(objetivo.previstoMeta)}${previsaoMetaAbaixo ? ", abaixo da meta" : ""}`}
-                  >
-                    <small className="block text-[10px] uppercase tracking-wide">Na data-meta</small>
-                    <strong className={previsaoMetaAbaixo ? "text-red" : "text-foreground-muted"}>
-                      {formatarReais(objetivo.previstoMeta)}
-                    </strong>
-                    {previsaoMetaAbaixo && <span className="block text-[10px] text-red">Abaixo da meta</span>}
-                  </span>
-                )}
-                <span data-private-value="true" className="rounded-lg border border-border bg-surface-muted px-3 py-2"><small className="block text-[10px] uppercase tracking-wide">Fim do ano</small><strong className="text-foreground">{formatarReais(objetivo.previstoFimAno)}</strong></span>
-              </div>
-              <div role="group" aria-label={`Ações do objetivo ${objetivo.nome}`} className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "movimentar", objetivo, operacao: "guardar" })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(22,150,110,0.2)] transition hover:-translate-y-0.5 hover:bg-primary-dark hover:shadow-[0_12px_24px_rgba(22,150,110,0.26)]">
-                  <GoalActionIcon action="save" /> Guardar
-                </button>
-                <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "movimentar", objetivo, operacao: "resgatar" })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-orange/35 bg-orange/10 px-3 py-2.5 text-xs font-extrabold text-orange transition hover:-translate-y-0.5 hover:border-orange/55 hover:bg-orange/15">
-                  <GoalActionIcon action="withdraw" /> Resgatar
-                </button>
-                <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "saldoReal", objetivo })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-mint/40 bg-mint/10 px-3 py-2.5 text-xs font-extrabold text-mint transition hover:-translate-y-0.5 hover:border-mint/70 hover:bg-mint/20">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg> Saldo real
-                </button>
-                <button type="button" aria-expanded={historicoAberto} onClick={() => historicoAberto ? setPainel(null) : abrirPainel({ tipo: "historico", objetivo })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-muted px-3 py-2.5 text-xs font-extrabold text-foreground transition hover:-translate-y-0.5 hover:border-primary/35 hover:bg-primary-soft hover:text-primary">
-                  <GoalActionIcon action="history" /> Histórico
-                </button>
-              </div>
-              {historicoAberto && (
-                <section className="relative mt-4 border-t border-border pt-4" aria-label={`Histórico realizado de ${objetivo.nome}`}>
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-extrabold text-foreground">Histórico realizado</h3>
-                    <button type="button" onClick={() => setPainel(null)} className="ff-focus text-xs font-bold text-foreground-muted transition hover:text-primary">Fechar</button>
-                  </div>
-                  <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-                    {objetivo.movimentos.map((item) => (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-muted px-3 py-3">
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">{item.descricao}</p>
-                          <p className="text-xs text-foreground-muted">{formatarData(item.data)} · Realizado</p>
-                        </div>
-                        <p data-private-value="true" className={`font-extrabold ${item.operacao === "resgatar" ? "text-orange" : "text-primary"}`}>
-                          {item.operacao === "resgatar" ? "−" : "+"}{formatarReais(item.valor)}
-                        </p>
-                      </div>
-                    ))}
-                    {objetivo.movimentos.length === 0 && (
-                      <p className="rounded-xl bg-surface-muted px-3 py-4 text-sm text-foreground-muted">Ainda não há movimentações realizadas neste objetivo.</p>
-                    )}
-                  </div>
-                </section>
-              )}
-              {proprio && partnerName && (
-                <form
-                  action={(formData) => executar(
-                    alterarCompartilhamentoObjetivo,
-                    formData,
-                    objetivo.compartilhado ? "Objetivo agora é privado." : "Objetivo compartilhado com seu parceiro.",
-                  )}
-                  className="mt-3 rounded-ff-sm border border-border bg-surface-muted p-3"
-                >
-                  <RequestId key={`sharing-${objetivo.id}-${objetivo.version}-${objetivo.compartilhado}`} />
-                  <input type="hidden" name="goal_id" value={objetivo.id} />
-                  <input type="hidden" name="expected_version" value={objetivo.version ?? 1} />
-                  <input type="hidden" name="shared" value={objetivo.compartilhado ? "false" : "true"} />
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-bold text-foreground">{objetivo.compartilhado ? `Visível para ${partnerName}` : "Objetivo privado"}</p>
-                      <p className="mt-0.5 text-xs text-foreground-muted">{objetivo.compartilhado ? "Somente o titular pode retirar o compartilhamento." : "Compartilhe apenas o objetivo que deseja acompanhar em conjunto."}</p>
-                    </div>
-                    <button disabled={pending} className={`rounded-ff-sm px-3 py-2 text-xs font-bold disabled:opacity-50 ${objetivo.compartilhado ? "border border-border bg-surface text-foreground" : "bg-primary text-white"}`}>
-                      {pending ? "Salvando..." : objetivo.compartilhado ? "Tornar privado" : `Compartilhar com ${partnerName}`}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      {ativos.length === 0 && (
-        <div className="rounded-[22px] border border-dashed border-border p-10 text-center text-sm text-foreground-muted">
-          <span aria-hidden="true" className="text-3xl text-primary">◎</span><h2 className="mt-2 font-extrabold text-foreground">Seu primeiro objetivo começa aqui</h2><p className="mt-1">Crie uma meta para começar a guardar.</p>
-        </div>
-      )}
+      {[{ titulo: "Ativos", objetivos: ativos }, ...concluidosPorAno].map((grupo) => (
+        <section key={grupo.titulo} className="mb-6">
+          <h2 className="mb-3 flex items-center gap-3 text-lg font-extrabold text-foreground">
+            {grupo.titulo}
+            <span className="rounded-full bg-surface-muted px-3 py-1 text-xs font-bold text-foreground-muted">{grupo.objetivos.length}</span>
+          </h2>
+          <div className="grid gap-4 xl:grid-cols-2">{grupo.objetivos.map(renderizarObjetivo)}</div>
+          {grupo.objetivos.length === 0 && (
+            <p className="rounded-[22px] border border-dashed border-border p-6 text-center text-sm text-foreground-muted">
+              {objetivos.length ? "Nenhum objetivo ativo." : "Crie uma meta para começar a guardar."}
+            </p>
+          )}
+        </section>
+      ))}
 
       {arquivados.length > 0 && (
         <details className="group/archive mt-6 rounded-[22px] border border-border bg-surface p-4 shadow-sm">

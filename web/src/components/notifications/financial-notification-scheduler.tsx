@@ -115,7 +115,8 @@ export default function FinancialNotificationScheduler({ userId }: { userId: str
           .order("id") : Promise.resolve(emptyResult),
         preferences.goalDeadline ? supabase
           .from("caixinhas")
-          .select("id, nome, meta_valor, saldo_atual, data_prazo, arquivado")
+          .select("id, nome, meta_valor, saldo_atual, data_prazo, arquivado, status")
+          .eq("status", "ativo")
           .eq("arquivado", false)
           .not("data_prazo", "is", null)
           .order("id") : Promise.resolve(emptyResult),

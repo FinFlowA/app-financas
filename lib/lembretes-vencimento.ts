@@ -247,3 +247,16 @@ export function limiteUsadoDoCartao(
       && (!item.descricao.endsWith("(Fixa)") || item.mes_fatura <= mesAtual))
     .reduce((total, item) => total + Number(item.valor), 0);
 }
+
+export type ObjetivoLembrete = {
+  nome: string;
+  status?: string;
+  arquivado?: boolean;
+  meta_valor: number;
+  saldo_atual: number;
+  data_prazo?: string | null;
+};
+
+export function objetivoPendente(item: ObjetivoLembrete) {
+  return !item.arquivado && item.status !== "concluido" && Number(item.saldo_atual) < Number(item.meta_valor);
+}

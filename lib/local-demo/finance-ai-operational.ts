@@ -1012,7 +1012,7 @@ export class LocalDemoOperationalFinanceAi {
     const intent = proposal.intent;
     if (intent === "create_account") return this.addRow("contas", { nome: data.name, saldo_inicial: Number(data.initialBalance), cor: data.color, compartilhado: Boolean(data.shared), arquivado: false, bloqueado_plano: false });
     if (intent === "create_category") return this.addRow("categorias", { nome: data.name, tipo: data.type, cor: data.color, icone: data.icon, ativa: 1, bloqueado_plano: false });
-    if (intent === "create_goal") return this.addRow("caixinhas", { nome: data.name, meta_valor: Number(data.targetAmount), saldo_atual: Number(data.initialBalance), data_prazo: data.targetDate ?? null, cor: data.color, icone: data.icon, compartilhado: Boolean(data.shared), arquivado: false, bloqueado_plano: false });
+    if (intent === "create_goal") return this.addRow("caixinhas", { status: "ativo", concluido_em: null, valor_concluido: null, nome: data.name, meta_valor: Number(data.targetAmount), saldo_atual: Number(data.initialBalance), data_prazo: data.targetDate ?? null, cor: data.color, icone: data.icon, compartilhado: Boolean(data.shared), arquivado: false, bloqueado_plano: false });
     if (intent === "create_card") return this.addRow("cartoes", { nome: data.name, limite: Number(data.value), dia_vencimento: Number(data.dueDay), dia_fechamento: Number(data.closingDay), cor: data.color, ativo: true, bloqueado_plano: false });
     if (intent === "create_transaction") return this.executeCreateTransaction(data);
     if (intent === "transfer_between_accounts") return this.executeCreateTransaction(data, true);

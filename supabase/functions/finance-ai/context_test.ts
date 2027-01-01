@@ -131,11 +131,11 @@ const invoiceItems: FinancialRow[] = [
   { id: 106, cartao_id: 5, categoria_id: 11, descricao: "Parcela normal", valor: 20, data_compra: "2026-11-01", mes_fatura: "2026-11", pago: false, parcela_atual: 1, total_parcelas: 2 },
 ];
 
-function fixture(scopeAccountIds?: number[]) {
+function fixture(scopeAccountIds?: number[], objetivos = goals) {
   return calculateFinancialSnapshot({
     accounts,
     categories,
-    goals,
+    goals: objetivos,
     cards,
     transactions,
     invoiceItems,
@@ -205,6 +205,14 @@ Deno.test("guardar e resgatar afetam saldo, mas só guardar entra na previsão d
   assertMoney(forecast.expectedByTargetDate ?? 0, 155, "previsão na data-meta");
   assertMoney(snapshot.currentBalance, 1_225, "resgate concluído deve aumentar o saldo da conta");
   assertMoney(snapshot.predictedEndBalance, 1_175, "guardar pendente deve reduzir o saldo previsto");
+});
+
+Deno.test("objetivo concluído abaixo da meta mantém o aporte no fluxo sem previsão de meta", () => {
+  const snapshot = fixture(undefined, [{
+    ...goals[0], status: "concluido", concluido_em: "2026-08-01", valor_concluido: 150,
+  }]);
+  assert(!snapshot.goalForecasts.has(7), "objetivo concluído não deve gerar previsão");
+  assertMoney(snapshot.predictedEndBalance, 1_175, "o aporte pendente continua no fluxo");
 });
 
 Deno.test("movimento legado com objetivos homônimos é atribuído uma única vez", () => {

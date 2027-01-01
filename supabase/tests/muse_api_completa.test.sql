@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(167);
+select plan(171);
 
 -- ------------------------------------------------------------ preparação
 insert into auth.users (id, email, raw_user_meta_data, created_at)
@@ -226,6 +226,16 @@ select pg_temp.prova('resgate', 'e1', 'movimentar_objetivo', jsonb_build_object(
 select pg_temp.prova('rendimento', 'e1', 'registrar_rendimento', jsonb_build_object('objetivo_ids', jsonb_build_array(pg_temp.r('viagem')), 'saldo_real', 155));
 select is((select jsonb_build_array(g -> 'saldo_centavos', g -> 'rendimento_total_centavos') from jsonb_array_elements(pg_temp.consultar('e1', 'objetivos') -> 'itens') g), '[15500, 500]'::jsonb, 'Saldo 100 + 60 - 10 + 5 de rendimento');
 select is((pg_temp.consultar('e1', 'rendimentos', jsonb_build_object('id', pg_temp.r('viagem'))) #>> '{itens,0,valor_centavos}')::int, 500, 'Rendimento listado');
+select pg_temp.prova('conquista', 'e1', 'concluir_objetivo', jsonb_build_object('id', pg_temp.r('viagem'), 'data', pg_temp.hoje(-1)),
+  jsonb_build_object('goal_id', pg_temp.r('viagem'), 'status', 'concluido', 'concluido_em', pg_temp.hoje(-1), 'valor_concluido', 155));
+select ok((pg_temp.consultar('e1', 'objetivos') #> '{itens,0}') @>
+  jsonb_build_object('status', 'concluido', 'concluido_em', pg_temp.hoje(-1), 'valor_concluido_centavos', 15500),
+  'A consulta mostra a data e o retrato em centavos');
+select pg_temp.prova('reabertura', 'e1', 'reabrir_objetivo', jsonb_build_object('id', pg_temp.r('viagem')),
+  jsonb_build_object('goal_id', pg_temp.r('viagem'), 'status', 'ativo', 'concluido_em', null, 'valor_concluido', null));
+select ok((pg_temp.consultar('e1', 'objetivos') #> '{itens,0}') @>
+  '{"status":"ativo","concluido_em":null,"valor_concluido_centavos":null}'::jsonb,
+  'Depois de reabrir, a consulta traz data e valor nulos');
 select pg_temp.prova('segundo', 'e1', 'criar_objetivo', '{"passos":[{"name":"Carro","target_amount":9000,"initial_balance":155}]}');
 select pg_temp.prova('rende_dois', 'e1', 'registrar_rendimento', jsonb_build_object('objetivo_ids', jsonb_build_array(pg_temp.r('viagem'), pg_temp.r('segundo')), 'saldo_real', 320));
 select is((select sum(saldo_atual) from public.caixinhas where user_id = pg_temp.usuario('e1')), 320::numeric, 'Rendimento dividido entre os dois');

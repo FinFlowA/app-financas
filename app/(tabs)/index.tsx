@@ -104,6 +104,8 @@ interface Conta {
   version?: number;
 }
 interface Caixinha {
+  status?: string;
+  arquivado?: boolean;
   id: number;
   nome: string;
   saldo_atual: number;
@@ -912,7 +914,7 @@ export default function Dashboard() {
         supabase.from("parcerias").select("id, solicitante_id, convidado_id").eq("status", "aceito").or(
           `solicitante_id.eq.${session.user.id},convidado_id.eq.${session.user.id}`
         ),
-        noEspacoApp(supabase.from("caixinhas").select("id, nome, saldo_atual, meta_valor, data_prazo, cor, icone"), espaco),
+        noEspacoApp(supabase.from("caixinhas").select("id, nome, saldo_atual, meta_valor, data_prazo, status, arquivado, cor, icone"), espaco),
         noEspacoApp(supabase.from("cartoes").select("id, nome, dia_vencimento, dia_fechamento, limite"), espaco).eq("user_id", session.user.id).eq("ativo", true),
         Promise.all([supabase.from("fatura_itens").select("id, cartao_id, descricao, valor, data_compra, mes_fatura, categoria_id, pago").eq("user_id", session.user.id), noEspacoApp(supabase.from("cartoes").select("id"), espaco)]).then(([itens, cartoesDoEspaco]) => ({ ...itens, data: itens.data ? itensDosCartoes(itens.data, cartoesDoEspaco.data) : itens.data })),
       ]);
@@ -928,7 +930,7 @@ export default function Dashboard() {
         );
       const contasCarregadas = (resContas.data ?? []).map((c: Conta) => ({ ...c, cor: c.cor && PALETA_CORES.includes(c.cor) ? c.cor : PALETA_CORES[6] }));
       const transacoesCarregadas = (resTransacoes.data ?? []) as Transacao[];
-      const caixinhasCarregadas = (resCaixinhas.data ?? []).map((c: Caixinha) => ({ ...c, cor: PALETA_CORES.includes(c.cor) ? c.cor : PALETA_CORES[0] }));
+      const caixinhasCarregadas = (resCaixinhas.data ?? []).filter((c: Caixinha) => !c.arquivado).map((c: Caixinha) => ({ ...c, cor: PALETA_CORES.includes(c.cor) ? c.cor : PALETA_CORES[0] }));
 
       setCategorias(categoriasCarregadas);
       setContas(contasCarregadas);
@@ -989,6 +991,8 @@ export default function Dashboard() {
             meta_valor: Number(c.meta_valor),
             saldo_atual: Number(c.saldo_atual),
             data_prazo: c.data_prazo,
+            status: c.status,
+            arquivado: c.arquivado,
           })) ?? [],
           resCartoes.data?.map((c: any) => ({
             id: c.id,
@@ -1030,11 +1034,13 @@ export default function Dashboard() {
     const subscription = DeviceEventEmitter.addListener("finflow:categorias-padrao-prontas", () => {
       void carregarDados();
     });
+    const objetivosSubscription = DeviceEventEmitter.addListener("finflow:objetivo-alterado", () => { void carregarDados(); });
     const offlineSubscription = DeviceEventEmitter.addListener(OFFLINE_SYNC_COMPLETED_EVENT, () => {
       void carregarDados();
     });
     return () => {
       subscription.remove();
+      objetivosSubscription.remove();
       offlineSubscription.remove();
     };
   }, [carregarDados]);
@@ -1048,6 +1054,9 @@ export default function Dashboard() {
     const canal = supabase
       .channel(`finflow-home-${session.user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "transacoes" }, () => {
+        void carregarDados();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "caixinhas" }, () => {
         void carregarDados();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "contas" }, () => {
@@ -3850,7 +3859,7 @@ export default function Dashboard() {
                       ...contasAtivas
                         .filter((conta) => conta.id !== contaSelecionadaId)
                         .map((conta) => ({ id: `conta-${conta.id}`, titulo: conta.nome, grupo: "Contas", cor: conta.cor ?? undefined, icone: "account-balance-wallet" })),
-                      ...caixinhas.map((caixa) => ({ id: `objetivo-${caixa.id}`, titulo: caixa.nome, grupo: "Objetivos", cor: caixa.cor, icone: caixa.icone })),
+                      ...caixinhas.map((caixa) => ({ id: `objetivo-${caixa.id}`, titulo: caixa.nome, grupo: caixa.status === "concluido" ? "Objetivos concluídos" : "Objetivos ativos", cor: caixa.cor, icone: caixa.icone })),
                     ]}
                     selecionadoId={caixinhaDestinoId ? `objetivo-${caixinhaDestinoId}` : contaDestinoId ? `conta-${contaDestinoId}` : null}
                     onSelecionar={(opcao) => {

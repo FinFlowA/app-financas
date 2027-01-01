@@ -17,13 +17,21 @@ Ficam fora das migrations e são refeitos à parte num ambiente novo: segredos d
 | `contas` | Contas financeiras, saldo inicial, cor, arquivamento e compartilhamento |
 | `transacoes` | Receitas, despesas, transferências e registros técnicos de pagamento |
 | `categorias` | Classificação de receitas/despesas e catálogo do usuário, com meta mensal (`meta_mensal`, receitas) e limite mensal (`limite_mensal`, despesas) opcionais |
-| `caixinhas` | Objetivos, meta, saldo, prazo e compartilhamento |
+| `caixinhas` | Objetivos, meta, saldo, prazo, compartilhamento e conclusão |
 | `cartoes` | Cartões, limite, fechamento, vencimento e estado ativo |
 | `fatura_itens` | Compras e cobranças mensais/parceladas de cartão |
 | `parcerias` | Convites e vínculos entre usuários |
 | `notificacoes_sistema` | Avisos obrigatórios e eventos de parceria |
 | `contas_ocultas_usuario` | Visibilidade após dissolução de parceria |
 | `parceria_dissolucao_resumos` / `itens` | Auditoria e decisão da separação financeira |
+
+## Conclusão de objetivos
+
+O objetivo nasce com `status = 'ativo'`. A RPC `concluir_objetivo(p_goal_id, p_data)` grava `status = 'concluido'`, a data em `concluido_em` e o saldo daquele momento em `valor_concluido` (reais, duas casas). Aceita saldo abaixo da meta. A data padrão é hoje em São Paulo e datas futuras são recusadas.
+
+Aportes, resgates, rendimentos, edições e arquivamento preservam esse retrato. A tela de histórico exclui arquivados. Só `reabrir_objetivo(p_goal_id)` volta ao estado ativo e limpa data e valor. Um trigger protege os três campos. As duas RPCs exigem objetivo não arquivado e só o dono pode usá-las: o parceiro vê um objetivo compartilhado, mas não o conclui nem reabre (o gatilho de limite do plano já recusa escrita de outra pessoa em `caixinhas`).
+
+O Muse usa as mesmas RPCs. As ações devolvem o valor em reais e a consulta `objetivos` o apresenta em `valor_concluido_centavos`.
 
 ## Assinaturas
 
