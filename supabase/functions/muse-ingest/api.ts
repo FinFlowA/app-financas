@@ -382,6 +382,16 @@ const ESCRITAS: Record<string, Escrita> = {
   arquivar_objetivo: porId("objetivo_id", "goal_id"),
   reativar_objetivo: porId("objetivo_id", "goal_id"),
   excluir_objetivo: porId("objetivo_id", "goal_id"),
+  // Conclusão: retrato do saldo na data (padrão: hoje, no banco). Data futura
+  // é recusada aqui, antes de chegar ao banco.
+  concluir_objetivo: {
+    campos: { objetivo_id: ob(id), data },
+    montar: (v, ctx) => {
+      if (v.data !== undefined && (v.data as string) > ctx.hoje) return fail(422, "MUSE_FUTURE_COMPLETION_DATE");
+      return { id: v.objetivo_id, ...copiar(v, { data: "data" }) };
+    },
+  },
+  reabrir_objetivo: porId("objetivo_id"),
   movimentar_objetivo: {
     campos: {
       operacao: ob(opcao({ aporte: "guardar", resgate: "resgatar" })), objetivo_id: ob(id), conta_id: ob(id), valor_centavos: ob(centavos),
@@ -584,7 +594,7 @@ const NOMES_RESPOSTA: Record<string, string> = {
   updated_count: "itens_alterados", deleted_count: "itens_removidos", deleted: "excluido", archived: "arquivado", reactivated: "reativado",
   payment_transaction_id: "pagamento_transacao_id", payment_id: "pagamento_id", card_id: "cartao_id", goal_id: "objetivo_id", goal_ids: "objetivo_ids",
   remaining_transaction_id: "transacao_restante_id", shared: "compartilhado", status: "status", conciliacao_id: "conciliacao_id",
-  requested_count: "movimentos_enviados", inserted_count: "movimentos_ignorados",
+  requested_count: "movimentos_enviados", inserted_count: "movimentos_ignorados", concluido_em: "concluido_em", valor_concluido: "valor_concluido_centavos",
   paid: "pago_centavos", remaining: "restante_centavos", interest: "juros_centavos", realized_value: "pago_centavos", remaining_value: "restante_centavos",
 };
 
@@ -609,7 +619,11 @@ const ERROS: [RegExp, number, string][] = [
   [/AI_CARD_PURCHASE_NOT_FOUND|FINFLOW_COMPRA_INVALIDA/, 404, "MUSE_INVOICE_ITEM_NOT_FOUND"],
   [/(?:^|[^A-Z_])TRANSACTION_NOT_FOUND|AI_PAYMENT_TRANSACTION_NOT_FOUND|AI_NOT_AN_INVOICE_PAYMENT/, 404, "MUSE_TRANSACTION_NOT_FOUND"],
   [/FINFLOW_RECURSO_NAO_ENCONTRADO|(?:^|[^A-Z_])RESOURCE_NOT_FOUND/, 404, "MUSE_RESOURCE_NOT_FOUND"],
-  [/AI_GOAL_NOT_FOUND|FINFLOW_GOAL_REFERENCE_INVALID/, 403, "MUSE_GOAL_NOT_ALLOWED"],
+  [/AI_GOAL_NOT_FOUND|FINFLOW_GOAL_REFERENCE_INVALID|FINFLOW_GOAL_NOT_FOUND/, 403, "MUSE_GOAL_NOT_ALLOWED"],
+  [/FINFLOW_GOAL_ARCHIVED/, 422, "MUSE_GOAL_ARCHIVED"],
+  [/FINFLOW_GOAL_ALREADY_COMPLETED/, 422, "MUSE_GOAL_ALREADY_COMPLETED"],
+  [/FINFLOW_GOAL_NOT_COMPLETED/, 422, "MUSE_GOAL_NOT_COMPLETED"],
+  [/FINFLOW_GOAL_FUTURE_DATE/, 422, "MUSE_FUTURE_COMPLETION_DATE"],
   [/RECONCILIATION_ACCOUNT_DENIED/, 403, "MUSE_ACCOUNT_NOT_ALLOWED"],
   [/FINFLOW_EMPRESA_INVALIDA|FINFLOW_EMPRESAS_NAO_LIBERADAS/, 403, "MUSE_COMPANY_NOT_ALLOWED"],
   [/FINFLOW_CONTATO_INVALIDO/, 403, "MUSE_CONTACT_NOT_ALLOWED"],

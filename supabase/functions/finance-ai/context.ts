@@ -1104,6 +1104,7 @@ export function calculateFinancialSnapshot(input: FinancialSnapshotInput): Finan
   const goalsByName = goalsByNormalizedName(goals);
   const goalForecasts = new Map<number, { expectedByYearEnd: number; expectedByTargetDate: number | null }>();
   for (const goal of goals) {
+    if (goal.status === "concluido") continue;
     const goalId = number(goal.id);
     const balance = number(goal.saldo_atual);
     const targetDate = goal.data_prazo ? text(goal.data_prazo, 10) : null;
@@ -1795,7 +1796,7 @@ export async function buildFinancialContext(
   const [accounts, categories, goals, cards] = await Promise.all([
     selectOrThrow(client.from("contas").select("id,nome,saldo_inicial,cor,arquivado,compartilhado,user_id").order("nome").limit(ACCOUNT_LIMIT)),
     selectOrThrow(client.from("categorias").select("id,nome,tipo,cor,icone,ativa,user_id").order("nome").limit(CATEGORY_LIMIT)),
-    selectOrThrow(client.from("caixinhas").select("id,nome,saldo_atual,meta_valor,data_prazo,arquivado,compartilhado,user_id").order("nome").limit(GOAL_LIMIT)),
+    selectOrThrow(client.from("caixinhas").select("id,nome,saldo_atual,meta_valor,data_prazo,status,concluido_em,valor_concluido,arquivado,compartilhado,user_id").order("nome").limit(GOAL_LIMIT)),
     selectOrThrow(client.from("cartoes").select("id,nome,limite,dia_fechamento,dia_vencimento,ativo,user_id").order("nome").limit(CARD_LIMIT)),
   ]) as [FinancialRow[], FinancialRow[], FinancialRow[], FinancialRow[]];
   const tokens = queryTokens(requestContext);
@@ -2185,7 +2186,9 @@ export async function buildFinancialContext(
       };
     }),
     goals: contextGoals.map((row) => {
-      const forecast = snapshot.goalForecasts.get(number(row.id));
+      const concluido = row.status === "concluido";
+      // A previsão agregada também pode incluir objetivos já concluídos.
+      const forecast = concluido ? null : snapshot.goalForecasts.get(number(row.id));
       const owned = Boolean(currentUserId) && text(row.user_id, 50) === currentUserId;
       const shared = Boolean(row.compartilhado);
       return {
@@ -2200,8 +2203,14 @@ export async function buildFinancialContext(
         can_delete: owned,
         balance: number(row.saldo_atual),
         target: number(row.meta_valor),
-        target_date: row.data_prazo ? text(row.data_prazo, 10) : null,
-        expected_by_year_end: forecast?.expectedByYearEnd ?? number(row.saldo_atual),
+        status: row.status,
+        ...(concluido ? {
+          target_reached: true,
+          completed_at: text(row.concluido_em, 10),
+          completed_value: number(row.valor_concluido),
+        } : {}),
+        target_date: !concluido && row.data_prazo ? text(row.data_prazo, 10) : null,
+        expected_by_year_end: concluido ? null : forecast?.expectedByYearEnd ?? number(row.saldo_atual),
         expected_by_target_date: forecast?.expectedByTargetDate ?? null,
       };
     }),

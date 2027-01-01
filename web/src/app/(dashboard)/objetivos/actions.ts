@@ -13,6 +13,7 @@ import {
 } from "@/lib/finance-action";
 import { hojeEmSaoPaulo } from "@/lib/date";
 import { moneyIsPositive, parseMoney } from "@/lib/money";
+import { mensagemErroConclusao } from "@/lib/objetivos-conclusao";
 import { createClient } from "@/lib/supabase/server";
 import { CORES_OBJETIVO, ICONES_OBJETIVO } from "./goal-options";
 
@@ -293,4 +294,31 @@ export async function movimentarObjetivo(formData: FormData): Promise<ResultadoO
   const resultado = await executeManualFinancialAction("move_goal", payload, requestId);
   if (!resultado.erro) revalidarObjetivos();
   return resultado;
+}
+
+export async function concluirObjetivo(formData: FormData): Promise<ResultadoObjetivo> {
+  const goalId = formInteger(formData, "goal_id");
+  const date = formString(formData, "date") || hojeEmSaoPaulo();
+
+  if (!Number.isSafeInteger(goalId) || goalId <= 0) return { erro: "Objetivo inválido." };
+  if (!validarDataISO(date)) return { erro: "Informe uma data válida." };
+  if (date > hojeEmSaoPaulo()) return { erro: "A data da conclusão não pode ser futura." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("concluir_objetivo", { p_goal_id: goalId, p_data: date });
+  if (error) return { erro: mensagemErroConclusao(error.message ?? "", "concluir") };
+
+  revalidarObjetivos();
+  return { erro: null, data };
+}
+
+export async function reabrirObjetivo(formData: FormData): Promise<ResultadoObjetivo> {
+  const goalId = formInteger(formData, "goal_id");
+  if (!Number.isSafeInteger(goalId) || goalId <= 0) return { erro: "Objetivo inválido." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reabrir_objetivo", { p_goal_id: goalId });
+  if (error) return { erro: mensagemErroConclusao(error.message ?? "", "reabrir") };
+  revalidarObjetivos();
+  return { erro: null };
 }

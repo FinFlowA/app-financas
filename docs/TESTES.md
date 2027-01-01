@@ -117,6 +117,9 @@ Em resumo, com 50 pessoas simultâneas, 95% das aberturas do Início passaram de
 
 ## Banco (pgTAP)
 
+- `objetivos_concluidos.test.sql` cobre datas, saldo abaixo da meta, preservação da conclusão após movimentações e rendimento, reabertura, escrita direta, arquivamento, RLS e acesso do parceiro.
+- `muse_api_completa.test.sql` cobre também conclusão e reabertura pelo Muse, com recibo, repetição, conflito de chave, auditoria e consulta do valor em centavos.
+
 `supabase/tests/*.test.sql` testa o comportamento do banco (tetos de segurança, tamanho dos textos, permissões, `pg_net`, registro de push, visibilidade das regras de acesso, renovação das séries fixas, periodicidade das parcelas, metas e limites das categorias, o limite utilizado do cartão, o encerramento de fixas com "esta e as próximas" o lançamento incerto e a ingestão do Muse) num banco Supabase vazio com todas as migrations aplicadas. Precisa de Docker:
 
 ```bash

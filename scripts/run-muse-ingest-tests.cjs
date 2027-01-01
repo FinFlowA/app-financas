@@ -105,6 +105,29 @@ async function testarApiCompleta(index) {
   await recusa({ ...agendado, data_realizacao: "2028-03-10" }, 422, "MUSE_UNKNOWN_FIELD", "agendado com campo desconhecido");
   assert(!api.MUSE_API_READS.includes("movimentar_objetivo"), "token só consultar não movimenta objetivo");
   equal(api.museApiResult({ transaction_id: 5, goal_id: 9, status: "pendente" }), { transacao_id: 5, objetivo_id: 9, status: "pendente" }, "resposta diz se ficou pendente");
+  // Objetivo concluído: retrato do saldo na data (padrão hoje, no banco); reabrir só explícito.
+  const conclusoes = exemplos.filter((item) => item.acao === "concluir_objetivo");
+  const semData = conclusoes.find((item) => item.data === undefined);
+  const comData = conclusoes.find((item) => item.data !== undefined);
+  assert(semData && comData, "a documentação tem conclusão com e sem data");
+  equal((await ler(semData)).dados, { id: 9 }, "concluir sem data deixa o banco usar hoje");
+  equal((await ler(comData)).dados, { id: 7, data: "2027-01-15" }, "concluir com data");
+  equal((await ler({ ...semData, data: "2027-01-20" }, "2027-01-20")).dados, { id: 9, data: "2027-01-20" }, "concluir no próprio dia");
+  await recusa({ ...semData, data: "2028-01-01" }, 422, "MUSE_FUTURE_COMPLETION_DATE", "conclusão com data futura");
+  equal((await ler({ ...semData, data: "2027-01-21" }, "2027-01-20")).code, "MUSE_FUTURE_COMPLETION_DATE", "futura conferida com o dia de Brasília");
+  await recusa({ ...semData, data: "2027-02-30" }, 422, "MUSE_INVALID_DATA", "conclusão com data impossível");
+  await recusa({ ...semData, objetivo_id: undefined }, 422, "MUSE_INVALID_OBJETIVO_ID", "conclusão sem objetivo");
+  await recusa({ ...semData, confirmado_pelo_usuario: undefined }, 403, "MUSE_CONFIRMATION_REQUIRED", "conclusão sem confirmação");
+  await recusa({ ...semData, valor_concluido_centavos: 1 }, 422, "MUSE_UNKNOWN_FIELD", "o valor concluído não vem do cliente");
+  await recusa({ ...semData, status: "concluido" }, 422, "MUSE_UNKNOWN_FIELD", "o status não vem do cliente");
+  equal(await dados("reabrir_objetivo"), { id: 9 }, "reabrir objetivo");
+  await recusa({ ...exemplo("reabrir_objetivo"), confirmado_pelo_usuario: false }, 403, "MUSE_CONFIRMATION_REQUIRED", "reabrir sem confirmação");
+  await recusa({ ...exemplo("reabrir_objetivo"), data: "2027-01-20" }, 422, "MUSE_UNKNOWN_FIELD", "reabrir não leva data");
+  for (const acao of ["concluir_objetivo", "reabrir_objetivo"]) assert(!api.MUSE_API_READS.includes(acao), `token só consultar não faz ${acao}`);
+  equal(api.museApiResult({ goal_id: 9, status: "concluido", concluido_em: "2027-01-20", valor_concluido: 10726.53, user_id: "x" }),
+    { objetivo_id: 9, status: "concluido", concluido_em: "2027-01-20", valor_concluido_centavos: 1072653 }, "resposta da conclusão em centavos");
+  equal(api.museApiResult({ goal_id: 9, status: "ativo", concluido_em: null, valor_concluido: null }), { objetivo_id: 9, status: "ativo" }, "resposta da reabertura");
+  equal(api.museApiResult({ goal_id: 9, status: "concluido", concluido_em: "2027-01-20", valor_concluido: 0 }).valor_concluido_centavos, 0, "concluído com saldo zero");
   equal(await dados("excluir_lancamento"), { id: 902, alcance: "current_and_future", passos: [{ transaction_id: 902, series_scope: "current_and_future" }] }, "excluir este e os próximos");
 
   // Validação específica.
@@ -155,6 +178,9 @@ async function testarApiCompleta(index) {
     ["AI_CARD_PURCHASE_NOT_FOUND", "P0001", 404, "MUSE_INVOICE_ITEM_NOT_FOUND"], ["MUSE_USE_INVOICE_REVERSAL", "P0001", 422, "MUSE_USE_INVOICE_REVERSAL"],
     ["RECONCILIATION_MULTIPLE_TOTAL_MISMATCH", "P0001", 422, "MUSE_RECONCILIATION_VALUE_MISMATCH"], ["RECONCILIATION_ACCOUNT_DENIED", "42501", 403, "MUSE_ACCOUNT_NOT_ALLOWED"],
     ["new row violates row-level security policy for table \"parcerias\"", "42501", 403, "MUSE_NOT_ALLOWED"],
+    ["FINFLOW_GOAL_NOT_FOUND", "P0001", 403, "MUSE_GOAL_NOT_ALLOWED"], ["FINFLOW_GOAL_ARCHIVED", "P0001", 422, "MUSE_GOAL_ARCHIVED"],
+    ["FINFLOW_GOAL_ALREADY_COMPLETED", "P0001", 422, "MUSE_GOAL_ALREADY_COMPLETED"], ["FINFLOW_GOAL_NOT_COMPLETED", "P0001", 422, "MUSE_GOAL_NOT_COMPLETED"],
+    ["FINFLOW_GOAL_FUTURE_DATE", "P0001", 422, "MUSE_FUTURE_COMPLETION_DATE"], ["FINFLOW_GOAL_COMPLETION_RPC_REQUIRED", "P0001", 422, "MUSE_OPERATION_REJECTED"],
     ["AI_CODIGO_SEM_TRADUCAO", "P0001", 422, "MUSE_OPERATION_REJECTED"], ["connection lost at 10.0.0.1", "08006", 500, "MUSE_INTERNAL_ERROR"],
   ];
   for (const [mensagem, estado, status, code] of erros) equal(api.mapApiError(mensagem, estado), { ok: false, status, code }, `erro ${mensagem}`);

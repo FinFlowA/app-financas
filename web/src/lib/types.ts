@@ -37,7 +37,15 @@ export interface Caixinha {
   data_prazo: string | null;
   arquivado: boolean;
   version: number;
+  /** 'concluido' é conquista permanente; só reabrir_objetivo volta a 'ativo'. */
+  status?: StatusObjetivo | null;
+  /** Data (AAAA-MM-DD) em que o objetivo foi concluído. */
+  concluido_em?: string | null;
+  /** Retrato do saldo, em reais, no momento da conclusão. */
+  valor_concluido?: number | string | null;
 }
+
+export type StatusObjetivo = "ativo" | "concluido";
 
 export interface Cartao {
   id: number;

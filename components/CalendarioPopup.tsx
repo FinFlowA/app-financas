@@ -34,6 +34,7 @@ export default function CalendarioPopup({
   titulo = "Selecionar data",
   subtitulo = "Escolha o dia.",
   dataMinima,
+  dataMaxima,
 }: {
   visivel: boolean;
   valor: Date | null;
@@ -44,6 +45,7 @@ export default function CalendarioPopup({
   titulo?: string;
   subtitulo?: string;
   dataMinima?: Date;
+  dataMaxima?: Date;
 }) {
   const [mesExibido, setMesExibido] = useState(() => valor ?? new Date());
   const [escolhendoPeriodo, setEscolhendoPeriodo] = useState(false);
@@ -65,6 +67,7 @@ export default function CalendarioPopup({
     ];
   }, [mesExibido]);
 
+  const maximo = dataMaxima ? inicioDoDia(dataMaxima).getTime() : null;
   const minimo = dataMinima ? inicioDoDia(dataMinima).getTime() : null;
   const mudarMes = (delta: number) => setMesExibido((data) => new Date(data.getFullYear(), data.getMonth() + delta, 1));
   const mudarAno = (delta: number) => setMesExibido((data) => new Date(data.getFullYear() + delta, data.getMonth(), 1));
@@ -146,7 +149,7 @@ export default function CalendarioPopup({
                   {dias.map((dia, indice) => {
                     if (dia === null) return <View key={`vazio-${indice}`} style={styles.celula} />;
                     const data = new Date(mesExibido.getFullYear(), mesExibido.getMonth(), dia);
-                    const bloqueado = minimo !== null && data.getTime() < minimo;
+                    const bloqueado = (minimo !== null && data.getTime() < minimo) || (maximo !== null && data.getTime() > maximo);
                     const selecionado = valor !== null
                       && dia === valor.getDate()
                       && mesExibido.getMonth() === valor.getMonth()

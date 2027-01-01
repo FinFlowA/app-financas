@@ -130,6 +130,7 @@ export type WebNotificationInvoiceItem = {
 };
 
 export type WebNotificationGoal = {
+  status?: import("./types").StatusObjetivo;
   id: number;
   nome: string;
   meta_valor: number | string;
@@ -313,7 +314,7 @@ export function evaluateFinancialNotificationEvents(input: FinancialNotification
 
   if (input.preferences.goalDeadline) {
     for (const goal of input.goals) {
-      if (goal.arquivado || !goal.data_prazo || amount(goal.saldo_atual) >= amount(goal.meta_valor)) continue;
+      if (goal.status === "concluido" || goal.arquivado || !goal.data_prazo || amount(goal.saldo_atual) >= amount(goal.meta_valor)) continue;
       const offset = daysFromToday(goal.data_prazo, input.today);
       if (offset === null || !GOAL_OFFSETS.includes(offset as (typeof GOAL_OFFSETS)[number])) continue;
       const goalName = safeName(goal.nome, "Objetivo");

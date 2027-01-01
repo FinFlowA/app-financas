@@ -397,6 +397,7 @@ Estado: **pronta** = disponível na API. As ações marcadas com ¹ são as orig
 | Categorias, com meta e limite mensal | `criar_categoria`, `editar_categoria`, `arquivar_categoria`, `reativar_categoria`, `excluir_categoria` | pronta |
 | Cartões | `criar_cartao`, `editar_cartao`, `arquivar_cartao`, `reativar_cartao`, `excluir_cartao` | pronta |
 | Objetivos | `criar_objetivo`, `editar_objetivo`, `arquivar_objetivo`, `reativar_objetivo`, `excluir_objetivo` | pronta |
+| Concluir objetivo (conquista permanente) e reabrir | `concluir_objetivo`, `reabrir_objetivo` | pronta |
 | Aporte e resgate, únicos (feitos ou agendados) ou fixos | `movimentar_objetivo` | pronta |
 | Rendimento de um objetivo ou dividido entre vários | `registrar_rendimento` | pronta |
 | Clientes e fornecedores | `criar_contato`, `editar_contato`, `arquivar_contato`, `reativar_contato`, `excluir_contato` | pronta |
@@ -484,6 +485,8 @@ Outros filtros: `transacao_id`, `tipo`, `natureza` (`comum`, `transferencia`, `o
 ```json
 { "acao": "consultar_objetivos" }
 ```
+
+Cada item traz `id`, `nome`, `meta_centavos`, `saldo_centavos`, `data_prazo`, `cor`, `icone`, `arquivado`, `compartilhado`, `minha`, `empresa_id`, `rendimento_total_centavos` e a conclusão: `status` (`ativo` ou `concluido`), `concluido_em` (`AAAA-MM-DD` ou `null`) e `valor_concluido_centavos` (o saldo no momento da conclusão, ou `null`). Num concluído, `saldo_centavos` é o saldo de hoje e pode ser menor que `valor_concluido_centavos` depois de um resgate; a conquista vale pelo `valor_concluido_centavos`.
 
 ```json
 { "acao": "consultar_rendimentos", "objetivo_id": 7, "inicio": "2027-01-01", "fim": "2027-01-31" }
@@ -712,6 +715,33 @@ Rendimento: informe o saldo real que está no banco. Com vários objetivos, é a
 { "acao": "registrar_rendimento", "idempotency_key": "muse-2027-01-31-rendimento", "objetivo_ids": [7, 9], "saldo_real_centavos": 81250, "origem": "muse", "confirmado_pelo_usuario": true }
 ```
 
+Concluir um objetivo grava uma conquista permanente, como o botão "Concluir objetivo" do site e do app:
+
+- guarda um **retrato**: o saldo do objetivo naquele momento vira `valor_concluido_centavos` e a data vira `concluido_em`;
+- `data` é opcional e, sem ela, vale hoje (dia de Brasília). Data futura é recusada (422 `MUSE_FUTURE_COMPLETION_DATE`);
+- pode concluir **abaixo da meta**: quem decide que terminou é a pessoa;
+- aporte e resgate depois (`movimentar_objetivo`) continuam funcionando e **não desfazem** a conclusão: mesmo resgatando tudo, o objetivo segue concluído, com o mesmo valor e a mesma data;
+- só `reabrir_objetivo` desfaz: o objetivo volta a `ativo`, sem data nem valor de conclusão. Nada reabre sozinho;
+- objetivo arquivado não é concluído (422 `MUSE_GOAL_ARCHIVED`) e fica de fora do histórico de concluídos. Concluir de novo dá 422 `MUSE_GOAL_ALREADY_COMPLETED`; reabrir o que não está concluído, 422 `MUSE_GOAL_NOT_COMPLETED`.
+
+```json
+{ "acao": "concluir_objetivo", "idempotency_key": "muse-2027-01-20-concluir-vectra", "objetivo_id": 9, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Também é possível informar a data de conclusão (hoje ou antes). Mesmo com data retroativa, o valor registrado é o saldo atual no momento do pedido.
+
+```json
+{ "acao": "concluir_objetivo", "idempotency_key": "muse-2027-01-20-concluir-viagem", "objetivo_id": 7, "data": "2027-01-15", "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Resposta do exemplo sem data, se hoje for 20/01/2027 (200): `{"ok":true,"objetivo_id":9,"status":"concluido","concluido_em":"2027-01-20","valor_concluido_centavos":1072653,"recibo_id":"…","replay":false}`.
+
+```json
+{ "acao": "reabrir_objetivo", "idempotency_key": "muse-2027-01-21-reabrir-vectra", "objetivo_id": 9, "origem": "muse", "confirmado_pelo_usuario": true }
+```
+
+Resposta (200): `{"ok":true,"objetivo_id":9,"status":"ativo","recibo_id":"…","replay":false}`.
+
 Contatos ficam sempre numa empresa. Na edição, `documento`, `email`, `telefone` e `observacao` aceitam `null`.
 
 ```json
@@ -836,7 +866,7 @@ Com os limites de plano ligados, a conciliação exige o plano Smart ou superior
 | 403 | `MUSE_READ_ONLY_TOKEN`, `MUSE_CONFIRMATION_REQUIRED`, `MUSE_ACCOUNT_NOT_ALLOWED`, `MUSE_CARD_NOT_ALLOWED`, `MUSE_GOAL_NOT_ALLOWED`, `MUSE_COMPANY_NOT_ALLOWED`, `MUSE_CONTACT_NOT_ALLOWED`, `MUSE_PLAN_REQUIRED`, `MUSE_NOT_ALLOWED` |
 | 404 | `MUSE_TRANSACTION_NOT_FOUND`, `MUSE_INVOICE_ITEM_NOT_FOUND`, `MUSE_CARD_NOT_FOUND`, `MUSE_CONTACT_NOT_FOUND`, `MUSE_COMPANY_NOT_FOUND`, `MUSE_PARTNERSHIP_NOT_FOUND`, `MUSE_RESOURCE_NOT_FOUND`, `MUSE_NOTIFICATION_NOT_FOUND` |
 | 409 | `MUSE_IDEMPOTENCY_CONFLICT` |
-| 422 | `MUSE_INVALID_<CAMPO>`, `MUSE_UNKNOWN_FIELD`, `MUSE_NOTHING_TO_CHANGE` e as regras do FinFlow, por exemplo `MUSE_TRANSACTION_ALREADY_COMPLETED`, `MUSE_PAYMENT_VALUE_MISMATCH`, `MUSE_USE_INVOICE_REVERSAL`. `MUSE_OPERATION_REJECTED`: outra regra recusou o pedido |
+| 422 | `MUSE_INVALID_<CAMPO>`, `MUSE_UNKNOWN_FIELD`, `MUSE_NOTHING_TO_CHANGE` e as regras do FinFlow, por exemplo `MUSE_TRANSACTION_ALREADY_COMPLETED`, `MUSE_PAYMENT_VALUE_MISMATCH`, `MUSE_USE_INVOICE_REVERSAL`, `MUSE_GOAL_ARCHIVED`, `MUSE_GOAL_ALREADY_COMPLETED`, `MUSE_GOAL_NOT_COMPLETED`, `MUSE_FUTURE_COMPLETION_DATE`. `MUSE_OPERATION_REJECTED`: outra regra recusou o pedido |
 | 429 | `MUSE_LIMIT_REACHED` (tetos de segurança, limites do plano ou 180 ações por hora) |
 | 500 | `MUSE_INTERNAL_ERROR`, sem detalhe. Repita com a mesma chave |
 | 503 | `MUSE_UNAVAILABLE` |
@@ -864,7 +894,7 @@ Rodar o mesmo comando de novo devolve `200` com `"replay": true`, sem criar outr
 
 ## Publicação
 
-Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql`, `20261216120000_muse_api_completa.sql`, `20261217120000_conexoes_do_muse.sql` e `20261218120000_muse_objetivo_agendado.sql`; o secret não muda):
+Nada disto vai para produção sem pedido explícito. Quando for publicar (a exclusão, o item de fatura, a compra fixa e a API completa seguem a mesma ordem, com as migrations `20261213120000_muse_excluir_lancamento.sql`, `20261214120000_muse_item_de_fatura.sql`, `20261215120000_muse_fatura_fixa.sql`, `20261216120000_muse_api_completa.sql`, `20261217120000_conexoes_do_muse.sql`, `20261218120000_muse_objetivo_agendado.sql` e `20270101120000_objetivos_concluidos.sql`; o secret não muda):
 
 1. Workflow **schema** do `finflow-backups` contra a branch. Antes da migration, ele termina em **falha** e o GitHub manda e-mail: é esperado, porque a branch tem o que produção ainda não tem. Confira no log que só aparecem linhas da migration nova. Falha depois da migration, ou contra a `main`, é divergência de verdade.
 2. Aplicar a migration em produção:
@@ -881,6 +911,7 @@ Nada disto vai para produção sem pedido explícito. Quando for publicar (a exc
 - `supabase/tests/conexoes_do_muse.test.sql` (pgTAP, no CI): login recente obrigatório; token mostrado uma vez e guardado como hash; limite de conexões; permissão; só o dono vê e desconecta; token desconectado deixa de valer.
 - `supabase/tests/muse_api_completa.test.sql` (pgTAP, no CI): só o `service_role` chama; cada escrita com resultado, replay, conflito de chave e auditoria; saldos depois de receber, pagar em parte, estornar e transferir; fatura paga e estornada; fixa encerrada só no futuro não pago; consultas; pedidos de quem não é o dono; parceria do convite à separação; conciliação.
 - `supabase/tests/muse_objetivo_agendado.test.sql` (pgTAP, no CI): aporte e resgate únicos agendados nascem pendentes sem mexer em conta nem objetivo, aparecem como `natureza` `objetivo` e ficam fora do resumo; concluir move conta e objetivo, reabrir desfaz, excluir apaga sem mexer em saldo; replay sem duplicar e conflito de chave; resgate agendado acima do saldo só é recusado ao concluir; aporte com data de hoje continua concluído; as duas datas juntas são recusadas.
+- `supabase/tests/objetivos_concluidos.test.sql` (pgTAP, no CI): concluir grava o retrato do saldo e a data (padrão hoje), inclusive abaixo da meta; data futura, arquivado, já concluído e de outra pessoa recusados; aporte e resgate depois não mudam a conclusão; só reabrir desfaz; `concluir_objetivo` e `reabrir_objetivo` pelo `muse_executar` e os campos novos em `consultar_objetivos`.
 - `supabase/tests/muse_excluir_lancamento.test.sql` (pgTAP, no CI): só o `service_role` chama; exclui a despesa pendente criada pelo Muse, com origem removida e auditoria; replay da mesma chave; conflito com outro lançamento; inexistente; de outra pessoa; parcela recusada.
 - `supabase/tests/muse_fatura_fixa.test.sql` (pgTAP, no CI): só o `service_role` chama; 60 itens iguais aos de uma fixa criada pelo site; cartão que fecha no dia 6 com cobrança no dia 14; início futuro; replay e conflito; cartão, categoria e fatura recusados; encerrar remove só futuras não pagas; fixa inexistente, de outra pessoa, já encerrada; parcelada recusada; exclusões do site sem mudança.
 - `supabase/tests/muse_item_de_fatura.test.sql` (pgTAP, no CI): só o `service_role` chama; fatura certa antes e depois do fechamento; compra única em aberto; origem e cópia na auditoria; replay sem duplicar; conflito de chave; cartão de outra pessoa; categoria incompatível; data futura; fatura fechada; limite do cartão.

@@ -36,7 +36,7 @@ export default async function ObjetivosPage() {
     rendimentosResult,
   ] = await Promise.all([
     noEspacoDaConsulta(supabase.from("caixinhas")
-      .select("id, user_id, nome, meta_valor, saldo_atual, cor, icone, compartilhado, data_prazo, arquivado, version"), espaco)
+      .select("id, user_id, nome, meta_valor, saldo_atual, cor, icone, compartilhado, data_prazo, arquivado, version, status, concluido_em, valor_concluido"), espaco)
       .order("arquivado").order("id"),
     noEspacoDaConsulta(supabase.from("contas")
       .select("id, user_id, nome, cor, saldo_inicial, arquivado, compartilhado, version"), espaco)

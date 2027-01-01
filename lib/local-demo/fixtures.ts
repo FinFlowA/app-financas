@@ -159,9 +159,9 @@ function transactions(): LocalDemoRow[] {
 
 function goals(): LocalDemoRow[] {
   return [
-    { id: 1, user_id: LOCAL_DEMO_USER_ID, nome: "Reserva de emergência", meta_valor: 10000, saldo_atual: 6200, data_prazo: "2026-12-31", cor: "#2A9D8F", icone: "security", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
-    { id: 2, user_id: LOCAL_DEMO_USER_ID, nome: "Viagem", meta_valor: 3000, saldo_atual: 1500, data_prazo: "2027-06-30", cor: "#3A86FF", icone: "flight", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
-    { id: 3, user_id: LOCAL_DEMO_USER_ID, nome: "Notebook", meta_valor: 2000, saldo_atual: 750, data_prazo: "2027-03-31", cor: "#8A05BE", icone: "laptop", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
+    { id: 1, user_id: LOCAL_DEMO_USER_ID, nome: "Reserva de emergência", status: "ativo", concluido_em: null, valor_concluido: null, meta_valor: 10000, saldo_atual: 6200, data_prazo: "2026-12-31", cor: "#2A9D8F", icone: "security", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
+    { id: 2, user_id: LOCAL_DEMO_USER_ID, nome: "Viagem", status: "ativo", concluido_em: null, valor_concluido: null, meta_valor: 3000, saldo_atual: 1500, data_prazo: "2027-06-30", cor: "#3A86FF", icone: "flight", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
+    { id: 3, user_id: LOCAL_DEMO_USER_ID, nome: "Notebook", status: "ativo", concluido_em: null, valor_concluido: null, meta_valor: 2000, saldo_atual: 750, data_prazo: "2027-03-31", cor: "#8A05BE", icone: "laptop", compartilhado: false, arquivado: false, bloqueado_plano: false, criado_em: CREATED_AT },
   ];
 }
 
