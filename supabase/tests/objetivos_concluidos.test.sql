@@ -81,12 +81,14 @@ select throws_ok($$select public.reabrir_objetivo(pg_temp.viagem())$$,
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000a2","role":"authenticated"}', true);
 select throws_ok($$select public.reabrir_objetivo(pg_temp.viagem())$$,
   'P0001', 'FINFLOW_GOAL_NOT_FOUND', 'Parceiro não reabre objetivo privado');
+select throws_ok($$select public.concluir_objetivo((select id from public.caixinhas where nome = 'Casa'), pg_temp.hoje() - 1)$$,
+  'P0001', 'FINFLOW_GOAL_NOT_FOUND', 'Parceiro não conclui nem o objetivo compartilhado (só o dono)');
+
+select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 select lives_ok($$select public.concluir_objetivo((select id from public.caixinhas where nome = 'Casa'), pg_temp.hoje() - 1)$$,
-  'Parceiro conclui objetivo compartilhado');
+  'Dono conclui com data informada');
 select ok((select status = 'concluido' and concluido_em = pg_temp.hoje() - 1 and valor_concluido = 100.25
   from public.caixinhas where nome = 'Casa'), 'A data informada e o saldo ficam gravados');
-select lives_ok($$select public.reabrir_objetivo((select id from public.caixinhas where nome = 'Casa'))$$,
-  'Parceiro reabre objetivo compartilhado');
 
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 select is(public.reabrir_objetivo(pg_temp.viagem()), jsonb_build_object('goal_id', pg_temp.viagem(), 'status', 'ativo'),

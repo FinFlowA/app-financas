@@ -1123,10 +1123,13 @@ export default function CaixinhasScreen() {
                     </TouchableOpacity>
                     {!bloqueado && (
                       <>
-                        <TouchableOpacity accessibilityRole="button" onPress={() => setObjetivoConfirmacao(caixa)}
-                          style={{ marginTop: 12, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: destaque ? FinFlowColors.primaryDark : novoTema.surfaceMuted }}>
-                          <Text style={{ color: destaque ? "#FFF" : novoTema.primaryDark, fontWeight: "800" }}>{concluido ? "Reabrir objetivo" : "Concluir objetivo"}</Text>
-                        </TouchableOpacity>
+                        {/* Só o dono conclui ou reabre (regra do banco). */}
+                        {caixa.user_id === session?.user?.id && (
+                          <TouchableOpacity accessibilityRole="button" onPress={() => setObjetivoConfirmacao(caixa)}
+                            style={{ marginTop: 12, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: destaque ? FinFlowColors.primaryDark : novoTema.surfaceMuted }}>
+                            <Text style={{ color: destaque ? "#FFF" : novoTema.primaryDark, fontWeight: "800" }}>{concluido ? "Reabrir objetivo" : "Concluir objetivo"}</Text>
+                          </TouchableOpacity>
+                        )}
                         <TouchableOpacity
                           onPress={() => abrirSaldoReal(caixa)}
                           accessibilityRole="button"

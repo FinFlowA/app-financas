@@ -56,10 +56,11 @@ begin
   if usuario is null then
     raise exception using errcode = 'P0001', message = 'FINFLOW_GOAL_NOT_FOUND';
   end if;
-  -- A trava de movimentação também protege contra dissolução concorrente.
-  -- Verificamos o arquivo depois para dar o motivo específico só ao dono.
+  -- Só o dono conclui ou reabre: o gatilho de limite do plano
+  -- (enforce_finflow_plan_limit) já recusa escrita de outra pessoa em
+  -- caixinhas, inclusive do parceiro num objetivo compartilhado.
   begin
-    perform private.ai_lock_goal(usuario, p_goal_id, false, false);
+    perform private.ai_lock_goal(usuario, p_goal_id, true, false);
   exception when sqlstate 'P0001' then
     if sqlerrm in ('AI_GOAL_NOT_FOUND', 'AI_PARTNERSHIP_NOT_FOUND') then
       raise exception using errcode = 'P0001', message = 'FINFLOW_GOAL_NOT_FOUND';
@@ -68,9 +69,6 @@ begin
   end;
   select g.* into objetivo from public.caixinhas g where g.id = p_goal_id;
   if objetivo.arquivado then
-    if objetivo.user_id <> usuario then
-      raise exception using errcode = 'P0001', message = 'FINFLOW_GOAL_NOT_FOUND';
-    end if;
     raise exception using errcode = 'P0001', message = 'FINFLOW_GOAL_ARCHIVED';
   end if;
   return objetivo;

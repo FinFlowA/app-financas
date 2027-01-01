@@ -688,13 +688,14 @@ export default function ObjetivosManager({
           )}
           <span data-private-value="true" className="rounded-lg border border-border bg-surface-muted px-3 py-2"><small className="block text-[10px] uppercase tracking-wide">Fim do ano</small><strong className="text-foreground">{formatarReais(objetivo.previstoFimAno)}</strong></span>
         </div>}
-        <button type="button" aria-haspopup="dialog" disabled={pending}
+        {/* Só o dono conclui ou reabre (regra do banco). */}
+        {proprio && <button type="button" aria-haspopup="dialog" disabled={pending}
           onClick={() => abrirPainel({ tipo: concluido ? "reabrir" : "concluir", objetivo })}
           className={`ff-focus relative mt-4 w-full rounded-xl border px-3 py-3 text-sm font-extrabold transition disabled:opacity-50 ${atingido
             ? "border-primary bg-primary text-white hover:bg-primary-dark"
             : "border-primary/30 bg-surface text-primary hover:bg-primary-soft"}`}>
           {concluido ? "Reabrir objetivo" : "Concluir objetivo"}
-        </button>
+        </button>}
         <div role="group" aria-label={`Ações do objetivo ${objetivo.nome}`} className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <button type="button" aria-haspopup="dialog" onClick={() => abrirPainel({ tipo: "movimentar", objetivo, operacao: "guardar" })} className="ff-focus flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(22,150,110,0.2)] transition hover:-translate-y-0.5 hover:bg-primary-dark hover:shadow-[0_12px_24px_rgba(22,150,110,0.26)]">
             <GoalActionIcon action="save" /> Guardar
