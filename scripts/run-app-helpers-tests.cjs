@@ -17,6 +17,62 @@ function carregar(relativo) {
   return require(destino);
 }
 
+// Contraste WCAG nos pares usados nas telas e diálogos.
+const { finFlowTheme, visualAccent } = carregar("constants/finflow-design.ts");
+function luminancia(hex) {
+  assert.match(hex, /^#[0-9a-f]{6}$/i);
+  const [r, g, b] = hex.slice(1).match(/../g).map((parte) => {
+    const canal = parseInt(parte, 16) / 255;
+    return canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function exigirContraste(frente, fundo, minimo = 4.5) {
+  const a = luminancia(frente);
+  const b = luminancia(fundo);
+  const razao = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  assert.ok(razao >= minimo, [frente, fundo, razao, "mínimo", minimo].join(" "));
+}
+const claro = finFlowTheme(false);
+const escuro = finFlowTheme(true);
+for (const tema of [claro, escuro]) {
+  for (const fundo of [tema.background, tema.surface, tema.surfaceMuted]) {
+    exigirContraste(tema.text, fundo);
+    exigirContraste(tema.textMuted, fundo);
+    exigirContraste(tema.primary, fundo);
+  }
+  exigirContraste(tema.primaryDark, tema.primarySoft);
+  exigirContraste("#FFFFFF", tema.header);
+}
+for (const fundo of [claro.surface, claro.background, claro.surfaceElevated, claro.surfaceMuted, claro.primarySoft]) {
+  for (const texto of [claro.text, claro.textMuted, claro.success, claro.danger, claro.warning, claro.info, claro.accent, claro.primary, claro.primaryDark]) {
+    exigirContraste(texto, fundo);
+  }
+  exigirContraste(claro.fieldBorder, fundo, 3);
+  exigirContraste(claro.focus, fundo, 3);
+}
+for (const acao of [claro.action, claro.confirm, claro.primary, claro.error, claro.notice, claro.link, claro.pending]) {
+  exigirContraste("#FFFFFF", acao);
+}
+// Botões com rótulo branco e contorno de campo já estavam abaixo de AA
+// no escuro. Trave a paleta existente até uma revisão específica desse tema.
+assert.deepEqual([escuro.primary, escuro.action, escuro.confirm, escuro.fieldBorder],
+  ["#52B87A", "#34A164", "#2A8552", "#2A3639"]);
+const paletaEscuraOriginal = {
+  background: "#0C161A", surface: "#142226", surfaceElevated: "#1F3237",
+  surfaceMuted: "#1A2A2F", text: "#F2F6F6", textMuted: "#8E9C9F",
+  border: "#2A3639", primary: "#52B87A", primaryDark: "#79CD98",
+  primarySoft: "#1A5233", header: "#0A2B32", overlay: "rgba(2, 12, 15, 0.78)",
+};
+for (const [nome, valor] of Object.entries(paletaEscuraOriginal)) {
+  assert.equal(escuro[nome], valor, nome);
+}
+for (const cor of ["#FFFFFF", "#E9C46A", "#2A9D8F", "#E76F51", "#000000", "#457B9D"]) {
+  assert.equal(visualAccent(cor, true), cor);
+  exigirContraste("#FFFFFF", visualAccent(cor, false));
+}
+console.log("Contraste dos temas verificado.");
+
 // Seletor com busca (contas, destino e categorias da nova transação).
 const { filtrarOpcoesSeletor, normalizarBusca } = carregar("lib/seletor-busca.ts");
 const opcoes = [

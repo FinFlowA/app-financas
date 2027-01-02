@@ -40,7 +40,7 @@ export default function FinFlowAlertHost({ isDark }: { isDark: boolean }) {
               return (
                 <TouchableOpacity
                   key={`${button.text}-${index}`}
-                  style={[styles.button, { backgroundColor: cancel ? theme.surfaceMuted : destructive ? "#D95757" : theme.primary }]}
+                  style={[styles.button, { backgroundColor: cancel ? theme.surfaceMuted : destructive ? (isDark ? "#D95757" : theme.danger) : theme.primary }]}
                   onPress={() => fechar(button)}
                 >
                   <Text style={{ color: cancel ? theme.text : "#FFF", fontWeight: "800" }}>{button.text || "OK"}</Text>

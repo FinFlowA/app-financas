@@ -14,30 +14,28 @@ function subscribeTheme(callback: () => void) {
 }
 
 function useThemePreference() {
-  return useSyncExternalStore(subscribeTheme, () => {
+  const dark = useSyncExternalStore<boolean | null>(subscribeTheme, () => {
     const stored = localStorage.getItem(THEME_KEY);
     return stored ? stored === "dark" : true;
-  }, () => true);
+  }, () => null);
+
+  // Durante a hidratação, preserve a classe definida pelo script do <head>.
+  useEffect(() => {
+    if (dark !== null) document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  return dark ?? true;
 }
 
 /** Aplica a preferência sem adicionar controles ao menu lateral. */
 export function ThemeInitializer() {
-  const dark = useThemePreference();
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-
+  useThemePreference();
   return null;
 }
 
 /** Controle de aparência exibido somente dentro de Configurações. */
 export default function DisplayControls() {
   const dark = useThemePreference();
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
 
   function toggleTheme() {
     const applyTheme = () => {

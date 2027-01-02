@@ -69,7 +69,7 @@ function ResetPasswordField({
       <View
         style={[
           styles.inputContainer,
-          { backgroundColor: theme.surfaceMuted, borderColor: hasError ? "#C0392E" : theme.border },
+          { backgroundColor: theme.surfaceMuted, borderColor: hasError ? theme.error : theme.fieldBorder },
         ]}
       >
         <View style={[styles.inputIcon, { backgroundColor: theme.primarySoft }]}>
@@ -262,7 +262,7 @@ export default function ResetPasswordScreen() {
             ) : statusFluxo === "invalido" ? (
               <View style={styles.flowState}>
                 <View style={styles.invalidFlowIcon}>
-                  <MaterialIcons name="link-off" size={34} color="#C0392E" />
+                  <MaterialIcons name="link-off" size={34} color={theme.error} />
                 </View>
                 <Text style={[styles.flowStateTitle, { color: theme.text }]}>
                   {motivoFalha === "sem_conexao"
@@ -322,9 +322,9 @@ export default function ResetPasswordScreen() {
                 <MaterialIcons
                   name={senhasConferem ? "check-circle" : "error-outline"}
                   size={17}
-                  color={senhasConferem ? theme.primary : "#C0392E"}
+                  color={senhasConferem ? theme.primary : theme.error}
                 />
-                <Text style={[styles.validationText, { color: senhasConferem ? theme.primary : "#C0392E" }]}>
+                <Text style={[styles.validationText, { color: senhasConferem ? theme.primary : theme.error }]}>
                   {senhasConferem ? "As senhas conferem" : "Confira a senha e os requisitos acima"}
                 </Text>
               </View>

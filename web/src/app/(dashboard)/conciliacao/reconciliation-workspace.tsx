@@ -415,7 +415,7 @@ export default function ReconciliationWorkspace({
   return <div className="w-full pb-10">
     <header className="relative overflow-hidden rounded-[28px] border border-primary/25 bg-[linear-gradient(135deg,#075f50,#063a36)] p-6 text-white shadow-[0_24px_70px_rgba(0,0,0,.24)] sm:p-8">
       <div className="absolute -right-20 -top-28 h-72 w-72 rounded-full bg-mint/10 blur-2xl" aria-hidden="true" />
-      <p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-mint">Conferência bancária</p>
+      <p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-mint-on-dark">Conferência bancária</p>
       <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Extrato e conciliação</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-white/75">Compare seu extrato com lançamentos pendentes, registre baixas parciais ou crie movimentações realizadas sem digitar tudo novamente.</p>
     </header>

@@ -4,6 +4,7 @@ import {
   ThemeProvider,
 } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -134,7 +135,7 @@ const notificacoesParceriaIguais = (
 });
 
 // ERROR BOUNDARY
-class ErrorBoundary extends Component<{ children: ReactNode }, { temErro: boolean }> {
+class ErrorBoundary extends Component<{ children: ReactNode; isDark: boolean }, { temErro: boolean }> {
   state = { temErro: false };
   static getDerivedStateFromError() { return { temErro: true }; }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
@@ -145,17 +146,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { temErro: boolea
   }
   render() {
     if (this.state.temErro) {
+      const { isDark } = this.props;
+      const theme = finFlowTheme(isDark);
       return (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#121212", padding: 30 }}>
-          <MaterialIcons name="error-outline" size={64} color="#E76F51" />
-          <Text style={{ color: "#FFF", fontSize: 20, fontWeight: "bold", marginTop: 16, textAlign: "center" }}>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: isDark ? "#121212" : theme.background, padding: 30 }}>
+          <MaterialIcons name="error-outline" size={64} color={theme.danger} />
+          <Text style={{ color: isDark ? "#FFF" : theme.text, fontSize: 20, fontWeight: "bold", marginTop: 16, textAlign: "center" }}>
             Algo deu errado
           </Text>
-          <Text style={{ color: "#AAA", fontSize: 14, marginTop: 8, textAlign: "center" }}>
+          <Text style={{ color: isDark ? "#AAA" : theme.textMuted, fontSize: 14, marginTop: 8, textAlign: "center" }}>
             Feche e abra o aplicativo novamente. Se o problema persistir, contacte o suporte.
           </Text>
           <TouchableOpacity
-            style={{ marginTop: 24, backgroundColor: "#2A9D8F", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
+            style={{ marginTop: 24, backgroundColor: theme.success, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
             onPress={() => this.setState({ temErro: false })}
           >
             <Text style={{ color: "#FFF", fontWeight: "bold" }}>Tentar novamente</Text>
@@ -164,6 +167,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { temErro: boolea
       );
     }
     return this.props.children;
+  }
+}
+
+// Aguarde a preferência antes de revelar a primeira tela nativa.
+if (Platform.OS !== "web") void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function temaInicialWeb() {
+  if (Platform.OS !== "web" || typeof window === "undefined") return null;
+  try {
+    const salvo = window.localStorage.getItem("@dark_mode");
+    return salvo === null ? null : salvo === "true";
+  } catch {
+    return null;
   }
 }
 
@@ -217,7 +233,7 @@ export default function RootLayout() {
   // null = acompanhar o tema do aparelho; true/false = escolha manual salva.
   // Sem isso o app fica preso no tema em que abriu e ignora o aparelho trocar
   // de claro para escuro (ou o contrário) enquanto está aberto.
-  const [temaManual, setTemaManual] = useState<boolean | null>(null);
+  const [temaManual, setTemaManual] = useState<boolean | null>(temaInicialWeb);
   const isDark = temaManual ?? (systemTheme === "dark");
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -1453,12 +1469,24 @@ export default function RootLayout() {
     mostrarModalLimite,
   ]);
 
+  useEffect(() => {
+    if (isReady && Platform.OS !== "web") void SplashScreen.hideAsync().catch(() => {});
+  }, [isReady]);
+
+  // Segurança: se a leitura da preferência travar, a splash nativa não pode
+  // ficar para sempre. Só esconde a splash; sessão e biometria seguem iguais.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const limite = setTimeout(() => { void SplashScreen.hideAsync().catch(() => {}); }, 4000);
+    return () => clearTimeout(limite);
+  }, []);
+
   const temaFinFlow = finFlowTheme(isDark);
 
   if (!isReady || !isAuthReady || !aberturaLiberada) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: isDark ? "#121212" : "#FFF" }}>
-        <ActivityIndicator size="large" color="#2A9D8F" />
+        <ActivityIndicator size="large" color={temaFinFlow.success} />
       </View>
     );
   }
@@ -1504,8 +1532,8 @@ export default function RootLayout() {
 
             {!!erroDesbloqueio && (
               <View style={styles.lockError}>
-                <MaterialIcons name="error-outline" size={18} color="#E76F51" />
-                <Text style={styles.lockErrorText}>{erroDesbloqueio}</Text>
+                <MaterialIcons name="error-outline" size={18} color={temaFinFlow.danger} />
+                <Text style={[styles.lockErrorText, { color: temaFinFlow.danger }]}>{erroDesbloqueio}</Text>
               </View>
             )}
 
@@ -1536,7 +1564,7 @@ export default function RootLayout() {
     );
   }
 
-  const toastCor = toastTipo === "error" ? "#E76F51" : toastTipo === "info" ? "#457B9D" : "#2A9D8F";
+  const toastCor = toastTipo === "error" ? temaFinFlow.danger : toastTipo === "info" ? temaFinFlow.info : temaFinFlow.success;
   const notificacaoParceriaAtual = notificacoesParceria[0];
   const notificacaoEhConvite = notificacaoParceriaAtual?.tipo === "convite_parceria";
   const notificacaoEhEncerramento = notificacaoParceriaAtual?.tipo === "parceria_encerrada";
@@ -1545,7 +1573,7 @@ export default function RootLayout() {
   return (
     <FinFlowScreenProvider>
     <View style={{ flex: 1 }}>
-      <ErrorBoundary>
+      <ErrorBoundary isDark={isDark}>
         <ThemeContext.Provider value={themeContextValue}>
           <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
             <Stack screenOptions={{ headerShown: false }}>
@@ -1586,12 +1614,12 @@ export default function RootLayout() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalLimite, { backgroundColor: isDark ? "#1E1E1E" : "#FFF" }]}>
             <View style={[styles.modalLimiteTopo, { backgroundColor: "rgba(42,157,143,0.14)" }]}>
-              <MaterialIcons name="person-outline" size={34} color="#2A9D8F" />
+              <MaterialIcons name="person-outline" size={34} color={temaFinFlow.success} />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#17212B" }]}>
               Complete seu cadastro
             </Text>
-            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : "#66717D" }]}>
+            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : temaFinFlow.textMuted }]}>
               Precisamos confirmar algumas informações obrigatórias antes de você continuar.
             </Text>
 
@@ -1604,7 +1632,7 @@ export default function RootLayout() {
                   style={{
                     width: "100%",
                     borderWidth: 1,
-                    borderColor: isDark ? "#444" : "#D4E0DC",
+                    borderColor: isDark ? "#444" : temaFinFlow.fieldBorder,
                     backgroundColor: isDark ? "#292929" : "#F8FAF9",
                     color: isDark ? "#FFF" : "#17212B",
                     borderRadius: 12,
@@ -1613,7 +1641,7 @@ export default function RootLayout() {
                     fontSize: 16,
                   }}
                   placeholder="DD/MM/AAAA"
-                  placeholderTextColor={isDark ? "#888" : "#8A949E"}
+                  placeholderTextColor={isDark ? "#888" : temaFinFlow.textMuted}
                   keyboardType="number-pad"
                   value={nascimentoPendente}
                   onChangeText={(valor) => setNascimentoPendente(formatarDataNascimento(valor))}
@@ -1641,24 +1669,24 @@ export default function RootLayout() {
                 </TouchableOpacity>
                 <View style={{ flexDirection: "row", marginTop: 10, marginLeft: 33 }}>
                   <TouchableOpacity onPress={() => Linking.openURL("https://finflowa.github.io/finflow-legal/#termos")}>
-                    <Text style={{ color: "#2A9D8F", fontSize: 12, fontWeight: "700" }}>Ver termos</Text>
+                    <Text style={{ color: temaFinFlow.success, fontSize: 12, fontWeight: "700" }}>Ver termos</Text>
                   </TouchableOpacity>
                   <Text style={{ color: isDark ? "#666" : "#A0A7AE", marginHorizontal: 8 }}>•</Text>
                   <TouchableOpacity onPress={() => Linking.openURL("https://finflowa.github.io/finflow-legal/#privacidade")}>
-                    <Text style={{ color: "#2A9D8F", fontSize: 12, fontWeight: "700" }}>Ver privacidade</Text>
+                    <Text style={{ color: temaFinFlow.success, fontSize: 12, fontWeight: "700" }}>Ver privacidade</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             )}
 
             {erroCadastroPendente ? (
-              <Text style={{ color: "#E76F51", fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 16 }}>
+              <Text style={{ color: temaFinFlow.danger, fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 16 }}>
                 {erroCadastroPendente}
               </Text>
             ) : null}
 
             <TouchableOpacity
-              style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 18 }]}
+              style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 18 }]}
               onPress={concluirCadastroPendente}
               disabled={salvandoCadastroPendente}
             >
@@ -1724,17 +1752,17 @@ export default function RootLayout() {
               <MaterialIcons
                 name={notificacaoEhConvite ? "person-add-alt-1" : notificacaoEhEncerramento ? "link-off" : notificacaoEhRecusa ? "person-remove" : "favorite"}
                 size={34}
-                color={notificacaoEhRecusa ? "#E76F51" : "#2A9D8F"}
+                color={notificacaoEhRecusa ? temaFinFlow.danger : temaFinFlow.success}
               />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#17212B" }]}>
               {notificacaoParceriaAtual?.titulo ?? "Aviso de parceria"}
             </Text>
-            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : "#66717D" }]}>
+            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : temaFinFlow.textMuted }]}>
               {notificacaoParceriaAtual?.mensagem ?? "Existe uma novidade sobre sua parceria."}
             </Text>
             <TouchableOpacity
-              style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 4 }]}
+              style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 4 }]}
               onPress={() => void concluirNotificacaoParceria(notificacaoEhConvite)}
             >
               <MaterialIcons name={notificacaoEhConvite ? "settings" : "check"} size={18} color="#FFF" />
@@ -1759,12 +1787,12 @@ export default function RootLayout() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalLimite, { backgroundColor: isDark ? "#1E1E1E" : "#FFF" }]}>
             <View style={[styles.modalLimiteTopo, { backgroundColor: "rgba(42,157,143,0.14)" }]}>
-              <MaterialIcons name="savings" size={34} color="#2A9D8F" />
+              <MaterialIcons name="savings" size={34} color={temaFinFlow.success} />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#17212B" }]}>
               Caixinha após a parceria
             </Text>
-            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : "#66717D" }]}>
+            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : temaFinFlow.textMuted }]}>
               {definindoSaldoCaixinha
                 ? `Defina quanto do saldo de “${decisoesCaixinha[0]?.nome ?? ""}” ficará na sua caixinha individual.`
                 : `A parceria foi encerrada. Deseja continuar com a caixinha “${decisoesCaixinha[0]?.nome ?? ""}”?`}
@@ -1786,7 +1814,7 @@ export default function RootLayout() {
                     width: "100%",
                     marginTop: 14,
                     borderWidth: 1,
-                    borderColor: isDark ? "#444" : "#D4E0DC",
+                    borderColor: isDark ? "#444" : temaFinFlow.fieldBorder,
                     backgroundColor: isDark ? "#292929" : "#F8FAF9",
                     borderRadius: 12,
                     paddingHorizontal: 14,
@@ -1794,11 +1822,11 @@ export default function RootLayout() {
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ color: isDark ? "#AAA" : "#66717D", fontSize: 16, marginRight: 5 }}>R$</Text>
+                  <Text style={{ color: isDark ? "#AAA" : temaFinFlow.textMuted, fontSize: 16, marginRight: 5 }}>R$</Text>
                   <TextInput
                     style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: isDark ? "#FFF" : "#17212B" }}
                     placeholder="0,00"
-                    placeholderTextColor={isDark ? "#888" : "#8A949E"}
+                    placeholderTextColor={isDark ? "#888" : temaFinFlow.textMuted}
                     keyboardType="decimal-pad"
                     value={saldoCaixinha}
                     onChangeText={(texto) => setSaldoCaixinha(formatarEntradaMoeda(texto))}
@@ -1806,7 +1834,7 @@ export default function RootLayout() {
                   />
                 </View>
                 <TouchableOpacity
-                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 14 }]}
+                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 14 }]}
                   onPress={() => resolverDecisaoCaixinha(true)}
                   disabled={resolvendoCaixinha}
                 >
@@ -1828,7 +1856,7 @@ export default function RootLayout() {
             ) : (
               <>
                 <TouchableOpacity
-                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 18 }]}
+                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 18 }]}
                   onPress={() => {
                     setSaldoCaixinha(
                       Number(decisoesCaixinha[0]?.saldo_disponivel ?? 0).toFixed(2).replace(".", ","),
@@ -1839,7 +1867,7 @@ export default function RootLayout() {
                   <Text style={styles.modalLimiteBtnText}>Sim, continuar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#E76F51", marginTop: 8 }]}
+                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.danger, marginTop: 8 }]}
                   onPress={() => resolverDecisaoCaixinha(false)}
                   disabled={resolvendoCaixinha}
                 >
@@ -1890,14 +1918,14 @@ export default function RootLayout() {
               </TouchableOpacity>
             )}
             <View style={[styles.modalLimiteTopo, { backgroundColor: "rgba(42,157,143,0.14)" }]}>
-              <MaterialIcons name="auto-awesome" size={34} color="#2A9D8F" />
+              <MaterialIcons name="auto-awesome" size={34} color={temaFinFlow.success} />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#17212B" }]}>
               Novidades no FinFlow
             </Text>
             {modalAtualizacao === "novidades" && (
               <>
-                <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : "#66717D", marginBottom: 14 }]}>
+                <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : temaFinFlow.textMuted, marginBottom: 14 }]}>
                   Veja o que mudou nesta versão:
                 </Text>
                 <ScrollView
@@ -1910,14 +1938,14 @@ export default function RootLayout() {
                   <View style={[styles.updateList, { backgroundColor: isDark ? "#252B2A" : "#EEF7F5", borderColor: isDark ? "#334744" : "#D4EAE5" }]}>
                     {RELEASE_NOTES.items.map((item) => (
                       <View key={item} style={styles.updateItem}>
-                        <MaterialIcons name="check-circle" size={18} color="#2A9D8F" />
+                        <MaterialIcons name="check-circle" size={18} color={temaFinFlow.success} />
                         <Text style={{ flex: 1, color: isDark ? "#DDD" : "#34404B", fontSize: 13, lineHeight: 19 }}>{item}</Text>
                       </View>
                     ))}
                   </View>
                 </ScrollView>
                 <TouchableOpacity
-                  style={[styles.modalLimiteBtnUpgrade, styles.updateContinueButton, { backgroundColor: "#2A9D8F" }]}
+                  style={[styles.modalLimiteBtnUpgrade, styles.updateContinueButton, { backgroundColor: temaFinFlow.success }]}
                   onPress={() => void dispensarNovidades()}
                 >
                   <MaterialIcons name="check" size={18} color="#FFF" />
@@ -1955,13 +1983,13 @@ export default function RootLayout() {
               <MaterialIcons
                 name={modalNotificacoes === "ativado" ? "notifications-active" : "notifications-none"}
                 size={34}
-                color="#2A9D8F"
+                color={temaFinFlow.success}
               />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#17212B" }]}>
               {modalNotificacoes === "ativado" ? "Notificações ativadas" : "Ativar notificações?"}
             </Text>
-            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : "#66717D" }]}>
+            <Text style={[styles.modalLimiteMensagem, { color: isDark ? "#AAA" : temaFinFlow.textMuted }]}>
               {modalNotificacoes === "ativado"
                 ? "Você receberá lembretes importantes sobre seus lançamentos."
                 : "Deseja receber lembretes de lançamentos próximos do vencimento e outros avisos financeiros?"}
@@ -1970,7 +1998,7 @@ export default function RootLayout() {
             {modalNotificacoes === "pergunta" ? (
               <>
                 <TouchableOpacity
-                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 14 }]}
+                  style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 14 }]}
                   onPress={async () => {
                     const uid = session?.user?.id;
                     if (!uid) return setModalNotificacoes(null);
@@ -2002,7 +2030,7 @@ export default function RootLayout() {
               </>
             ) : (
               <TouchableOpacity
-                style={[styles.modalLimiteBtnUpgrade, { backgroundColor: "#2A9D8F", marginTop: 14 }]}
+                style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.success, marginTop: 14 }]}
                 onPress={() => setModalNotificacoes(null)}
               >
                 <Text style={styles.modalLimiteBtnText}>Entendi</Text>
@@ -2022,7 +2050,7 @@ export default function RootLayout() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalLimite, { backgroundColor: isDark ? "#1E1E1E" : "#FFF" }]}>
             <View style={[styles.modalLimiteTopo, { backgroundColor: "rgba(239,68,68,0.12)" }]}>
-              <MaterialIcons name="info-outline" size={32} color="#EF4444" />
+              <MaterialIcons name="info-outline" size={32} color={isDark ? "#EF4444" : temaFinFlow.danger} />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#111827" }]}>
               Itens arquivados automaticamente
@@ -2062,7 +2090,7 @@ export default function RootLayout() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalLimite, { backgroundColor: isDark ? "#1E1E1E" : "#FFF" }]}>
             <View style={styles.modalLimiteTopo}>
-              <MaterialIcons name="workspace-premium" size={32} color="#F4A261" />
+              <MaterialIcons name="workspace-premium" size={32} color={temaFinFlow.warning} />
             </View>
             <Text style={[styles.modalLimiteTitulo, { color: isDark ? "#FFF" : "#1A1A1A" }]}>
               Limite do Plano {nomePlano(plano)}
@@ -2072,7 +2100,7 @@ export default function RootLayout() {
             </Text>
             {(modalLimite.planoNecessario || plano !== "premium") && (
               <TouchableOpacity
-                style={styles.modalLimiteBtnUpgrade}
+                style={[styles.modalLimiteBtnUpgrade, { backgroundColor: temaFinFlow.warning }]}
                 onPress={() => {
                   setModalLimite({ visivel: false, mensagem: "" });
                   router.push("/planos" as any);

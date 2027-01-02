@@ -103,6 +103,8 @@ export default function RelatoriosScreen() {
   const { espaco } = useEspaco();
   const { isDark, session } = useAppTheme();
   const novoTema = finFlowTheme(isDark);
+  const corAtrasados = novoTema.overdue;
+  const corIncertos = isDark ? "#8B6CDB" : novoTema.accent;
   const { width: screenWidth } = useWindowDimensions();
   const tabBarHeight = useBottomTabBarHeight();
 
@@ -547,8 +549,8 @@ export default function RelatoriosScreen() {
               setAtualizandoTela(true);
               void carregarDados().finally(() => setAtualizandoTela(false));
             }}
-            tintColor="#2A9D8F"
-            colors={["#2A9D8F"]}
+            tintColor={novoTema.success}
+            colors={[novoTema.success]}
             progressViewOffset={FinFlowTabHeader.expandedHeight}
           />
         )}
@@ -560,21 +562,21 @@ export default function RelatoriosScreen() {
           style={[
             styles.atrasadosToggle,
             considerarAtrasados
-              ? { backgroundColor: isDark ? "rgba(233,161,91,0.16)" : "#FDF1E4", borderColor: COR_ATRASADOS }
+              ? { backgroundColor: isDark ? "rgba(233,161,91,0.16)" : "#FDF1E4", borderColor: corAtrasados }
               : { backgroundColor: Cores.cardFundo, borderColor: Cores.borda },
           ]}
           accessibilityRole="switch"
           accessibilityState={{ checked: considerarAtrasados }}
           accessibilityLabel="Considerar lançamentos atrasados no cálculo"
         >
-          <MaterialIcons name="schedule" size={17} color={considerarAtrasados ? COR_ATRASADOS : Cores.textoSecundario} />
+          <MaterialIcons name="schedule" size={17} color={considerarAtrasados ? corAtrasados : Cores.textoSecundario} />
           <View style={styles.atrasadosTextos}>
             <Text style={[styles.atrasadosTitulo, { color: Cores.textoPrincipal }]}>Considerar atrasados</Text>
             <Text style={[styles.atrasadosDescricao, { color: Cores.textoSecundario }]}>
               {considerarAtrasados ? "Pendentes vencidos entram no saldo previsto." : "Pendentes vencidos estão fora do cálculo."}
             </Text>
           </View>
-          <View style={[styles.atrasadosTrilho, { backgroundColor: considerarAtrasados ? COR_ATRASADOS : Cores.borda }]}>
+          <View style={[styles.atrasadosTrilho, { backgroundColor: considerarAtrasados ? corAtrasados : Cores.borda }]}>
             <View style={[styles.atrasadosBolinha, considerarAtrasados && styles.atrasadosBolinhaLigada]} />
           </View>
         </TouchableOpacity>
@@ -585,21 +587,21 @@ export default function RelatoriosScreen() {
           style={[
             styles.atrasadosToggle,
             considerarIncertos
-              ? { backgroundColor: isDark ? "rgba(139,108,219,0.18)" : "#F1ECFB", borderColor: COR_INCERTOS }
+              ? { backgroundColor: isDark ? "rgba(139,108,219,0.18)" : "#F1ECFB", borderColor: corIncertos }
               : { backgroundColor: Cores.cardFundo, borderColor: Cores.borda },
           ]}
           accessibilityRole="switch"
           accessibilityState={{ checked: considerarIncertos }}
           accessibilityLabel="Considerar lançamentos incertos no cálculo"
         >
-          <MaterialIcons name="help-outline" size={17} color={considerarIncertos ? COR_INCERTOS : Cores.textoSecundario} />
+          <MaterialIcons name="help-outline" size={17} color={considerarIncertos ? corIncertos : Cores.textoSecundario} />
           <View style={styles.atrasadosTextos}>
             <Text style={[styles.atrasadosTitulo, { color: Cores.textoPrincipal }]}>Considerar incertos</Text>
             <Text style={[styles.atrasadosDescricao, { color: Cores.textoSecundario }]}>
               {considerarIncertos ? "Lançamentos sem certeza entram no saldo previsto." : "Lançamentos sem certeza estão fora do cálculo."}
             </Text>
           </View>
-          <View style={[styles.atrasadosTrilho, { backgroundColor: considerarIncertos ? COR_INCERTOS : Cores.borda }]}>
+          <View style={[styles.atrasadosTrilho, { backgroundColor: considerarIncertos ? corIncertos : Cores.borda }]}>
             <View style={[styles.atrasadosBolinha, considerarIncertos && styles.atrasadosBolinhaLigada]} />
           </View>
         </TouchableOpacity>
@@ -620,7 +622,7 @@ export default function RelatoriosScreen() {
             }}
           >
           <View style={styles.chartHeader}>
-            <MaterialIcons name="bar-chart" size={18} color="#2A9D8F" />
+            <MaterialIcons name="bar-chart" size={18} color={novoTema.success} />
             <Text style={[styles.chartTitle, { color: Cores.textoPrincipal }]}>
               Entradas e saídas de dinheiro — {anoSelecionado}
             </Text>
@@ -629,11 +631,11 @@ export default function RelatoriosScreen() {
           {/* Legend */}
           <View style={styles.legendaRow}>
             <View style={styles.legendaItem}>
-              <View style={[styles.legendaDot, { backgroundColor: "#2A9D8F" }]} />
+              <View style={[styles.legendaDot, { backgroundColor: novoTema.success }]} />
               <Text style={[styles.legendaTxt, { color: Cores.textoSecundario }]}>Entradas</Text>
             </View>
             <View style={styles.legendaItem}>
-              <View style={[styles.legendaDot, { backgroundColor: "#E76F51" }]} />
+              <View style={[styles.legendaDot, { backgroundColor: novoTema.danger }]} />
               <Text style={[styles.legendaTxt, { color: Cores.textoSecundario }]}>Saídas</Text>
             </View>
             <View style={styles.legendaItem}>
@@ -685,7 +687,7 @@ export default function RelatoriosScreen() {
 
               {/* Zero line (only if chart goes negative) */}
               {chartMin < 0 && (
-                <View style={{ position: "absolute", top: zeroY, left: 0, right: 0, height: 1.5, backgroundColor: "#E76F51", opacity: 0.35 }} />
+                <View style={{ position: "absolute", top: zeroY, left: 0, right: 0, height: 1.5, backgroundColor: novoTema.danger, opacity: 0.35 }} />
               )}
 
               {/* Bars for all 12 months */}
@@ -704,7 +706,7 @@ export default function RelatoriosScreen() {
                         top: zeroY - incH,
                         width: barWidth,
                         height: incH,
-                        backgroundColor: "#2A9D8F",
+                        backgroundColor: novoTema.success,
                         borderTopLeftRadius: 3,
                         borderTopRightRadius: 3,
                       }} />
@@ -716,7 +718,7 @@ export default function RelatoriosScreen() {
                         top: zeroY - expH,
                         width: barWidth,
                         height: expH,
-                        backgroundColor: "#E76F51",
+                        backgroundColor: novoTema.danger,
                         borderTopLeftRadius: 3,
                         borderTopRightRadius: 3,
                       }} />
@@ -732,7 +734,7 @@ export default function RelatoriosScreen() {
                 const dy = pt2.y - pt.y;
                 const len = Math.sqrt(dx * dx + dy * dy);
                 const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-                const lineCor = pt.isFuture ? "#888888" : Cores.linhaBalance;
+                const lineCor = pt.isFuture ? (isDark ? "#888888" : novoTema.textMuted) : Cores.linhaBalance;
                 return (
                   <View key={i} style={{
                     position: "absolute",
@@ -741,7 +743,7 @@ export default function RelatoriosScreen() {
                     width: len,
                     height: 2.5,
                     backgroundColor: lineCor,
-                    opacity: pt.isFuture ? 0.65 : 1,
+                    opacity: pt.isFuture ? (isDark ? 0.65 : 0.9) : 1,
                     transform: [{ rotate: `${angle}deg` }],
                     transformOrigin: "0 0",
                   }} />
@@ -754,7 +756,7 @@ export default function RelatoriosScreen() {
                 const balPt = balancePoints.find(p => p.mesIdx === mes.mesIdx);
                 const dotY = balPt ? balPt.y : null;
                 const dotCor = balPt
-                  ? (balPt.isFuture ? "#888888" : Cores.linhaBalance)
+                  ? (balPt.isFuture ? (isDark ? "#888888" : novoTema.textMuted) : Cores.linhaBalance)
                   : Cores.textoSecundario;
 
                 return (
@@ -847,15 +849,15 @@ export default function RelatoriosScreen() {
               {mesDetalhe.recPagas > 0 && <DetalheRow
                 label="Entradas"
                 valor={`+ ${fmtReais(mesDetalhe.recPagas)}`}
-                cor="#2A9D8F"
-                dotCor="#2A9D8F"
+                cor={novoTema.success}
+                dotCor={novoTema.success}
                 cores={Cores}
               />}
               {mesDetalhe.despPagas > 0 && <DetalheRow
                 label="Saídas"
                 valor={`- ${fmtReais(mesDetalhe.despPagas)}`}
-                cor="#E76F51"
-                dotCor="#E76F51"
+                cor={novoTema.danger}
+                dotCor={novoTema.danger}
                 cores={Cores}
               />}
 
@@ -863,13 +865,13 @@ export default function RelatoriosScreen() {
                 <>
                   <View style={[styles.detalheSep, { backgroundColor: Cores.borda }]} />
                   {mesDetalhe.guardado > 0 && (
-                    <DetalheRow label="Guardado em objetivos" valor={`- ${fmtReais(mesDetalhe.guardado)}`} cor="#F4A261" dotCor="#F4A261" cores={Cores} />
+                    <DetalheRow label="Guardado em objetivos" valor={`- ${fmtReais(mesDetalhe.guardado)}`} cor={novoTema.warning} dotCor={novoTema.warning} cores={Cores} />
                   )}
                   {mesDetalhe.resgatado > 0 && (
-                    <DetalheRow label="Resgatado de objetivos" valor={`+ ${fmtReais(mesDetalhe.resgatado)}`} cor="#457B9D" dotCor="#457B9D" cores={Cores} />
+                    <DetalheRow label="Resgatado de objetivos" valor={`+ ${fmtReais(mesDetalhe.resgatado)}`} cor={novoTema.info} dotCor={novoTema.info} cores={Cores} />
                   )}
                   {mesDetalhe.transferido > 0 && (
-                    <DetalheRow label="Transferências" valor={`↔ ${fmtReais(mesDetalhe.transferido)}`} cor="#457B9D" dotCor="#457B9D" cores={Cores} />
+                    <DetalheRow label="Transferências" valor={`↔ ${fmtReais(mesDetalhe.transferido)}`} cor={novoTema.info} dotCor={novoTema.info} cores={Cores} />
                   )}
                 </>
               )}
@@ -881,8 +883,8 @@ export default function RelatoriosScreen() {
                     <DetalheRow
                       label="A receber"
                       valor={`+ ${fmtReais(mesDetalhe.recPendentes)}`}
-                      cor="#457B9D"
-                      dotCor="#457B9D"
+                      cor={novoTema.info}
+                      dotCor={novoTema.info}
                       cores={Cores}
                     />
                   )}
@@ -890,19 +892,19 @@ export default function RelatoriosScreen() {
                     <DetalheRow
                       label="A pagar"
                       valor={`- ${fmtReais(mesDetalhe.despPendentes)}`}
-                      cor="#E9C46A"
-                      dotCor="#E9C46A"
+                      cor={isDark ? "#E9C46A" : novoTema.warning}
+                      dotCor={isDark ? "#E9C46A" : novoTema.warning}
                       cores={Cores}
                     />
                   )}
                   {mesDetalhe.aGuardar > 0 && (
-                    <DetalheRow label="A guardar em objetivos" valor={`- ${fmtReais(mesDetalhe.aGuardar)}`} cor="#F4A261" dotCor="#F4A261" cores={Cores} />
+                    <DetalheRow label="A guardar em objetivos" valor={`- ${fmtReais(mesDetalhe.aGuardar)}`} cor={novoTema.warning} dotCor={novoTema.warning} cores={Cores} />
                   )}
                   {mesDetalhe.aResgatar > 0 && (
-                    <DetalheRow label="A resgatar de objetivos" valor={`+ ${fmtReais(mesDetalhe.aResgatar)}`} cor="#457B9D" dotCor="#457B9D" cores={Cores} />
+                    <DetalheRow label="A resgatar de objetivos" valor={`+ ${fmtReais(mesDetalhe.aResgatar)}`} cor={novoTema.info} dotCor={novoTema.info} cores={Cores} />
                   )}
                   {mesDetalhe.aTransferir > 0 && (
-                    <DetalheRow label="Transferências a fazer" valor={`↔ ${fmtReais(mesDetalhe.aTransferir)}`} cor="#457B9D" dotCor="#457B9D" cores={Cores} />
+                    <DetalheRow label="Transferências a fazer" valor={`↔ ${fmtReais(mesDetalhe.aTransferir)}`} cor={novoTema.info} dotCor={novoTema.info} cores={Cores} />
                   )}
                 </>
               )}
@@ -914,7 +916,7 @@ export default function RelatoriosScreen() {
                     <DetalheRow
                       label="Saldo atual"
                       valor={fmtReais(saldoAtualGlobal)}
-                      cor={saldoAtualGlobal >= 0 ? "#2A9D8F" : "#E76F51"}
+                      cor={saldoAtualGlobal >= 0 ? novoTema.success : novoTema.danger}
                       isIcon
                       iconName="account-balance-wallet"
                       cores={Cores}
@@ -924,7 +926,7 @@ export default function RelatoriosScreen() {
                   <DetalheRow
                     label={saldoDetalhe.isFuture ? (mesDetalhe.isAtual ? "Saldo previsto" : "Saldo projetado") : saldoDetalhe.isPast ? "Saldo no mês" : "Saldo atual"}
                     valor={fmtReais(saldoDetalhe.saldo)}
-                    cor={saldoDetalhe.saldo >= 0 ? "#2A9D8F" : "#E76F51"}
+                    cor={saldoDetalhe.saldo >= 0 ? novoTema.success : novoTema.danger}
                     isIcon
                     iconName={saldoDetalhe.isFuture ? "trending-up" : saldoDetalhe.isPast ? "history" : "account-balance-wallet"}
                     cores={Cores}
@@ -970,8 +972,6 @@ function DetalheRow({ label, valor, cor, dotCor, isIcon, iconName, bold, cores }
 }
 
 // Âmbar: a mesma cor de "atenção" usada no app, diferente das contas.
-const COR_ATRASADOS = "#E9A15B";
-const COR_INCERTOS = "#8B6CDB";
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },

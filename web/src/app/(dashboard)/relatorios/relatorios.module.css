@@ -69,11 +69,11 @@
 }
 
 .balanceValue[data-tone="positive"] {
-  color: #72efbd;
+  color: var(--flow-income, #72efbd);
 }
 
 .balanceValue[data-tone="negative"] {
-  color: #ff8b84;
+  color: var(--flow-expense, #ff8b84);
 }
 
 .heroDescription {
@@ -113,11 +113,11 @@
 }
 
 .heroMetric[data-tone="positive"] strong {
-  color: #72efbd;
+  color: var(--flow-income, #72efbd);
 }
 
 .heroMetric[data-tone="negative"] strong {
-  color: #ff8b84;
+  color: var(--flow-expense, #ff8b84);
 }
 
 .filters {
@@ -998,4 +998,9 @@
   .rankingFill {
     transition: none;
   }
+}
+
+:global(html:not(.dark)) .page {
+  --flow-income: var(--ff-primary);
+  --flow-expense: var(--ff-red);
 }

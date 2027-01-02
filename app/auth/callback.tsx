@@ -84,7 +84,7 @@ export default function AuthCallbackScreen() {
           ) : (
             <>
               <View style={[styles.iconWrap, { backgroundColor: "#C0392E1A" }]}>
-                <MaterialIcons name="link-off" size={42} color="#C0392E" />
+                <MaterialIcons name="link-off" size={42} color={theme.error} />
               </View>
               <Text style={[styles.title, { color: theme.text }]}>Não foi possível entrar com Google</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>Confira a conta escolhida e tente novamente. Você também pode entrar com e-mail e senha.</Text>

@@ -84,7 +84,7 @@ export default async function CategoriasPage({ searchParams }: { searchParams: P
           </div>
           <div className="flex flex-wrap gap-2">
             <div className="min-w-32 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 backdrop-blur-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-white/60">Receitas</p><p className="mt-1 text-xl font-black text-mint">{income}</p></div>
-            <div className="min-w-32 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 backdrop-blur-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-white/60">Despesas</p><p className="mt-1 text-xl font-black text-[#ff8c84]">{expenses}</p></div>
+            <div className="min-w-32 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 backdrop-blur-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-white/60">Despesas</p><p className="mt-1 text-xl font-black text-[color:var(--ff-expense-highlight,#ff8c84)]">{expenses}</p></div>
           </div>
         </div>
       </header>

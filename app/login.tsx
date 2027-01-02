@@ -81,11 +81,12 @@ function AuthField({
   style,
   ...inputProps
 }: AuthFieldProps) {
+  const [focused, setFocused] = useState(false);
   const borderColor = error
-    ? FinFlowColors.red
-    : success
-      ? FinFlowColors.primary
-      : theme.border;
+    ? theme.error
+    : success || (focused && theme.focusRing)
+      ? theme.focus
+      : theme.fieldBorder;
 
   return (
     <View style={styles.fieldGroup}>
@@ -101,6 +102,8 @@ function AuthField({
         </View>
         <TextInput
           {...inputProps}
+          onFocus={(event) => { setFocused(true); inputProps.onFocus?.(event); }}
+          onBlur={(event) => { setFocused(false); inputProps.onBlur?.(event); }}
           style={[styles.input, { color: theme.text }, style]}
           placeholderTextColor={theme.textMuted}
           selectionColor={theme.primary}
@@ -207,7 +210,7 @@ export default function LoginScreen() {
         setModalErro({
           titulo: "Confirme seu e-mail",
           mensagem: `Sua conta ainda está aguardando a confirmação de ${emailNormalizado}. Verifique também a caixa de spam.`,
-          cor: FinFlowColors.primary,
+          cor: theme.action,
         });
         setLoading(false);
         return;
@@ -285,7 +288,7 @@ export default function LoginScreen() {
       setModalErro({
         titulo: "Não foi possível entrar com Google",
         mensagem: "Confira a conta escolhida e tente novamente. Você também pode entrar com e-mail e senha.",
-        cor: FinFlowColors.red,
+        cor: theme.error,
       });
     } finally {
       setOauthLoading(false);
@@ -362,13 +365,13 @@ export default function LoginScreen() {
         setModalErro({
           titulo: "Não foi possível criar a conta",
           mensagem: mensagemSeguraErroCadastro(error),
-          cor: FinFlowColors.red,
+          cor: theme.error,
         });
       } else if (!data.user || (data.user.identities?.length ?? 0) === 0) {
         setModalErro({
           titulo: "E-mail já cadastrado",
           mensagem: "Este e-mail já está em uso. Faça login ou recupere sua senha.",
-          cor: FinFlowColors.orange,
+          cor: theme.notice,
         });
       } else {
         await AsyncStorage.setItem(PENDING_EMAIL_CONFIRMATION_KEY, emailNormalizado);
@@ -376,7 +379,7 @@ export default function LoginScreen() {
         setModalErro({
           titulo: "Confirme seu e-mail",
           mensagem: `Sua conta foi criada, ${nome}!\n\nEnviamos um link para ${emailNormalizado}. Abra o e-mail e confirme a conta antes de entrar. Se não encontrar, verifique a caixa de spam.`,
-          cor: FinFlowColors.primary,
+          cor: theme.action,
         });
         setIsLogin(true);
         setPassword("");
@@ -391,7 +394,7 @@ export default function LoginScreen() {
       setModalErro({
         titulo: "Não foi possível criar a conta",
         mensagem: mensagemSeguraErroCadastro(error),
-        cor: FinFlowColors.red,
+        cor: theme.error,
       });
     } finally {
       setLoading(false);
@@ -429,7 +432,7 @@ export default function LoginScreen() {
       setModalErro({
         titulo: "Informe seu e-mail",
         mensagem: "Digite o e-mail usado no cadastro para reenviar a confirmação.",
-        cor: FinFlowColors.orange,
+        cor: theme.notice,
       });
       return;
     }
@@ -443,11 +446,11 @@ export default function LoginScreen() {
     setModalErro(error ? {
       titulo: "Não foi possível reenviar",
       mensagem: "Aguarde alguns instantes e tente novamente.",
-      cor: FinFlowColors.red,
+      cor: theme.error,
     } : {
       titulo: "E-mail reenviado",
       mensagem: `Enviamos uma nova confirmação para ${emailDestino}. Verifique também a caixa de spam.`,
-      cor: FinFlowColors.primary,
+      cor: theme.action,
     });
   }
 
@@ -532,21 +535,21 @@ export default function LoginScreen() {
                   />
                 </View>
                 <Text style={styles.brandTitle}>FinFlow</Text>
-                <Text style={styles.brandEyebrow}>SEU PAINEL FINANCEIRO</Text>
+                <Text style={[styles.brandEyebrow, !isDark && { color: theme.primarySoft }]}>SEU PAINEL FINANCEIRO</Text>
 
                 {isWide && (
                   <View style={styles.brandBenefits}>
                     <View style={styles.brandBenefitItem}>
-                      <MaterialIcons name="account-balance-wallet" size={18} color="#7BA3AD" />
-                      <Text style={styles.brandBenefitText}>Contas e movimentações em um só lugar</Text>
+                      <MaterialIcons name="account-balance-wallet" size={18} color={isDark ? "#7BA3AD" : theme.primarySoft} />
+                      <Text style={[styles.brandBenefitText, !isDark && { color: theme.surface }]}>Contas e movimentações em um só lugar</Text>
                     </View>
                     <View style={styles.brandBenefitItem}>
-                      <MaterialIcons name="insights" size={18} color="#7BA3AD" />
-                      <Text style={styles.brandBenefitText}>Visão simples do realizado e do previsto</Text>
+                      <MaterialIcons name="insights" size={18} color={isDark ? "#7BA3AD" : theme.primarySoft} />
+                      <Text style={[styles.brandBenefitText, !isDark && { color: theme.surface }]}>Visão simples do realizado e do previsto</Text>
                     </View>
                     <View style={styles.brandBenefitItem}>
-                      <MaterialIcons name="verified-user" size={18} color="#7BA3AD" />
-                      <Text style={styles.brandBenefitText}>Seus dados protegidos com segurança</Text>
+                      <MaterialIcons name="verified-user" size={18} color={isDark ? "#7BA3AD" : theme.primarySoft} />
+                      <Text style={[styles.brandBenefitText, !isDark && { color: theme.surface }]}>Seus dados protegidos com segurança</Text>
                     </View>
                   </View>
                 )}
@@ -613,7 +616,7 @@ export default function LoginScreen() {
                         <ActivityIndicator color={theme.primary} />
                       ) : (
                         <>
-                          <View style={styles.googleIcon}><Text style={styles.googleIconText}>G</Text></View>
+                          <View style={styles.googleIcon}><Text style={[styles.googleIconText, !isDark && { color: theme.link }]}>G</Text></View>
                           <Text style={[styles.googleButtonText, { color: theme.text }]}>Continuar com Google</Text>
                         </>
                       )}
@@ -798,9 +801,9 @@ export default function LoginScreen() {
                           <MaterialIcons
                             name={senhaCadastroValida && password === confirmPassword ? "check-circle" : "error-outline"}
                             size={14}
-                            color={senhaCadastroValida && password === confirmPassword ? theme.primary : FinFlowColors.red}
+                            color={senhaCadastroValida && password === confirmPassword ? theme.primary : theme.error}
                           />
-                          <Text style={[styles.passwordFeedbackText, { color: senhaCadastroValida && password === confirmPassword ? theme.primary : FinFlowColors.red }]}>
+                          <Text style={[styles.passwordFeedbackText, { color: senhaCadastroValida && password === confirmPassword ? theme.primary : theme.error }]}>
                             {senhaCadastroValida && password === confirmPassword ? "As senhas conferem" : "Confira a senha e os requisitos acima"}
                           </Text>
                         </View>
@@ -939,17 +942,17 @@ export default function LoginScreen() {
                 <TouchableOpacity style={[styles.modalClose, { backgroundColor: theme.surfaceMuted }]} onPress={() => setModalErro(null)} accessibilityLabel="Fechar aviso">
                   <MaterialIcons name="close" size={19} color={theme.textMuted} />
                 </TouchableOpacity>
-                <View style={[styles.modalIcon, { backgroundColor: `${modalErro.cor ?? FinFlowColors.red}1F` }]}>
+                <View style={[styles.modalIcon, { backgroundColor: `${modalErro.cor ?? theme.error}1F` }]}>
                   <MaterialIcons
                     name={modalErro.cor === "#2A9D8F" ? "check-circle" : "error-outline"}
                     size={34}
-                    color={modalErro.cor ?? FinFlowColors.red}
+                    color={modalErro.cor ?? theme.error}
                   />
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>{modalErro.titulo}</Text>
                 <Text style={[styles.modalMessage, { color: theme.textMuted }]}>{modalErro.mensagem}</Text>
                 <TouchableOpacity
-                  style={[styles.modalButton, { backgroundColor: modalErro.cor ?? FinFlowColors.red }]}
+                  style={[styles.modalButton, { backgroundColor: modalErro.cor ?? theme.error }]}
                   onPress={() => setModalErro(null)}
                   activeOpacity={0.84}
                 >

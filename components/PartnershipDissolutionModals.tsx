@@ -95,7 +95,7 @@ export default function PartnershipDissolutionModals({
               <Text style={[styles.balanceLabel, { color: theme.textMuted }]}>
                 {item.tipo === "conta" ? "Seu saldo final" : "Saldo na separação"}
               </Text>
-              <Text style={[styles.balanceValue, { color: Number(item.saldo_final) < 0 ? "#E76F51" : theme.primary }]}>
+              <Text style={[styles.balanceValue, { color: Number(item.saldo_final) < 0 ? theme.danger : theme.primary }]}>
                 {formatarReais(item.saldo_final)}
               </Text>
             </View>
@@ -154,7 +154,7 @@ export default function PartnershipDissolutionModals({
 
             <View style={[styles.accountSummary, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
               <Text style={[styles.accountSummaryLabel, { color: theme.textMuted }]}>Saldo final da conta</Text>
-              <Text style={[styles.accountSummaryValue, { color: Number(decisaoConta?.saldo_final ?? 0) < 0 ? "#E76F51" : theme.text }]}>
+              <Text style={[styles.accountSummaryValue, { color: Number(decisaoConta?.saldo_final ?? 0) < 0 ? theme.danger : theme.text }]}>
                 {formatarReais(decisaoConta?.saldo_final ?? 0)}
               </Text>
               <Text style={[styles.accountSummaryHint, { color: theme.textMuted }]}>

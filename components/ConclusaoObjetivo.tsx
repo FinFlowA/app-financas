@@ -54,13 +54,13 @@ export function ConfirmacaoObjetivo({ objetivo, tema, fechar, confirmar }: {
               </TouchableOpacity>
               <CalendarioPopup visivel={calendario} valor={data} aoSelecionar={setData} aoFechar={() => setCalendario(false)}
                 titulo="Data da conclusão" subtitulo="Escolha até hoje, no horário de São Paulo."
-                dataMaxima={new Date(hojeEmSaoPaulo() + "T12:00:00")} corDestaque={FinFlowColors.primaryDark}
+                dataMaxima={new Date(hojeEmSaoPaulo() + "T12:00:00")} corDestaque={tema.confirm}
                 cores={{ card: tema.surface, pill: tema.surfaceMuted, texto: tema.text, textoSecundario: tema.textMuted, borda: tema.border }} />
             </>
           )}
           {erro && <Text accessibilityRole="alert" style={{ color: tema.text }}>{erro}</Text>}
           <TouchableOpacity accessibilityRole="button" disabled={salvando} onPress={salvar}
-            style={{ backgroundColor: FinFlowColors.primaryDark, borderRadius: 12, padding: 14 }}>
+            style={{ backgroundColor: tema.confirm, borderRadius: 12, padding: 14 }}>
             <Text style={{ color: "#FFF", textAlign: "center", fontWeight: "800" }}>{salvando ? "Salvando…" : acao}</Text>
           </TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" disabled={salvando} onPress={fechar} style={{ padding: 10 }}>

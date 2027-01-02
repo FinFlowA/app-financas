@@ -1,3 +1,4 @@
+import { useTheme } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -13,7 +14,7 @@ import {
   View,
 } from "react-native";
 import FinFlowPopup from "./FinFlowPopup";
-import { FinFlowShadow } from "../constants/finflow-design";
+import { FinFlowShadow, visualAccent } from "../constants/finflow-design";
 import { useSobreposicaoTeclado } from "../hooks/use-teclado";
 import { filtrarOpcoesSeletor, type OpcaoSeletor } from "../lib/seletor-busca";
 
@@ -61,6 +62,7 @@ export default function SeletorLista({
   iconePadrao = "label-outline",
   bordaDestacada = true,
 }: Props) {
+  const { dark } = useTheme();
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const areaRef = useRef<View>(null);
@@ -105,7 +107,7 @@ export default function SeletorLista({
     if (opcao.cor && !opcao.icone) return <View style={[styles.bolinha, { backgroundColor: opcao.cor }]} />;
     if (opcao.cor && opcao.icone) {
       return (
-        <View style={[styles.iconeRedondo, { backgroundColor: opcao.cor }]}>
+        <View style={[styles.iconeRedondo, { backgroundColor: visualAccent(opcao.cor, dark) }]}>
           <MaterialIcons name={opcao.icone as never} size={12} color="#FFF" />
         </View>
       );

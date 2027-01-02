@@ -5,7 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, T
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "../components/FinFlowButton";
-import { FinFlowColors, FinFlowRadius, finFlowTheme } from "../constants/finflow-design";
+import { FinFlowRadius, finFlowTheme } from "../constants/finflow-design";
 import { definirReautenticacao, hasVerifiedFactor, totpErrorMessage, verifyTotpCode } from "../lib/mfa";
 import { mensagemErroMuse, MUSE_PASSOS, MUSE_PERMISSOES, textoDeConexao, type MuseConexao, type MusePermissao } from "../lib/muse-conexao";
 import { supabase } from "../lib/supabase";
@@ -104,7 +104,7 @@ export default function ConectarMuse() {
   const cartao = [styles.cartao, { backgroundColor: theme.surface, borderColor: theme.border }];
   const titulo = [styles.titulo, { color: theme.text }];
   const apoio = [styles.apoio, { color: theme.textMuted }];
-  const campo = [styles.campo, { backgroundColor: theme.surfaceMuted, borderColor: theme.border, color: theme.text }];
+  const campo = [styles.campo, { backgroundColor: theme.surfaceMuted, borderColor: theme.fieldBorder, color: theme.text }];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -133,11 +133,11 @@ export default function ConectarMuse() {
               <Text style={titulo}>1. Cole este texto na conversa com o Muse</Text>
               <Text style={apoio}>O texto não contém a chave. Depois de ler, o Muse abre um campo seguro para ela. Toque em “Copiar ou enviar texto” e escolha copiar ou o próprio Muse.</Text>
               <Text selectable style={[styles.texto, { backgroundColor: theme.surfaceMuted, color: theme.text }]}>{gerado.texto}</Text>
-              <Button title="Copiar ou enviar texto" color={FinFlowColors.primary} onPress={() => { void Share.share({ message: gerado.texto }).catch(() => undefined); }} />
+              <Button title="Copiar ou enviar texto" color={theme.action} onPress={() => { void Share.share({ message: gerado.texto }).catch(() => undefined); }} />
               <Text style={titulo}>2. Cole a chave no campo seguro do Muse</Text>
               <Text style={apoio}>Use só o campo “Chave da API” que o Muse abrir. Não envie na conversa: o Muse recusa chaves que passaram pelo chat. Ela não aparece de novo. Toque em “Copiar chave” e escolha copiar.</Text>
               <Text selectable style={[styles.texto, { backgroundColor: theme.surfaceMuted, color: theme.text }]}>{gerado.chave}</Text>
-              <Button title="Copiar chave" color={FinFlowColors.primary} onPress={() => { void Share.share({ message: gerado.chave }).catch(() => undefined); }} />
+              <Button title="Copiar chave" color={theme.action} onPress={() => { void Share.share({ message: gerado.chave }).catch(() => undefined); }} />
               <TouchableOpacity onPress={() => setGerado(null)} accessibilityRole="button" style={styles.secundario}>
                 <Text style={[styles.secundarioTexto, { color: theme.primaryDark }]}>Já conectei o Muse</Text>
               </TouchableOpacity>
@@ -171,7 +171,7 @@ export default function ConectarMuse() {
                   <TextInput style={[...campo, styles.codigo]} value={codigo} onChangeText={setCodigo} keyboardType="number-pad" autoComplete="one-time-code" maxLength={7} accessibilityLabel="Código do app autenticador" />
                 </>
               )}
-              <Button title={ocupado ? "Aguarde" : "Gerar texto e chave"} color={FinFlowColors.primary} disabled={ocupado} onPress={() => { void conectar(); }} />
+              <Button title={ocupado ? "Aguarde" : "Gerar texto e chave"} color={theme.action} disabled={ocupado} onPress={() => { void conectar(); }} />
             </View>
           )}
 
@@ -192,7 +192,7 @@ export default function ConectarMuse() {
                   <Text style={apoio}>Chave com final {conexao.final_do_token}, criado em {dataHora(conexao.criada_em)}. {conexao.ultimo_uso_em ? `Último uso em ${dataHora(conexao.ultimo_uso_em)}.` : "Ainda não foi usado."}</Text>
                 </View>
                 <TouchableOpacity onPress={() => desconectar(conexao)} accessibilityRole="button" hitSlop={8}>
-                  <Text style={[styles.secundarioTexto, { color: FinFlowColors.red }]}>Desconectar</Text>
+                  <Text style={[styles.secundarioTexto, { color: theme.error }]}>Desconectar</Text>
                 </TouchableOpacity>
               </View>
             ))}
