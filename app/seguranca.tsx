@@ -629,7 +629,7 @@ export default function SegurancaScreen() {
                 <Animated.View style={[styles.heroIcon, {
                   transform: [{ scale: entranceProgress.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0.82, 1.06, 1] }) }],
                 }]}>
-                  <MaterialIcons name="password" size={37} color={theme.primaryDark} />
+                  <MaterialIcons name="password" size={37} color={theme.onLight} />
                 </Animated.View>
                 <Text style={styles.heroEyebrow}>ÁREA PROTEGIDA</Text>
                 <Text style={styles.heroTitle}>Confirme que é você</Text>
@@ -743,7 +743,7 @@ export default function SegurancaScreen() {
                     <TouchableOpacity
                       onPress={() => void removeFactor(factor.id)}
                       disabled={isMfaBusy}
-                      style={[styles.factorRemove, removalCandidate === factor.id && { backgroundColor: theme.error }]}
+                      style={[styles.factorRemove, removalCandidate === factor.id && { backgroundColor: theme.dangerFill }]}
                       accessibilityRole="button"
                     >
                       <Text style={[styles.factorRemoveText, { color: removalCandidate === factor.id ? "#FFF" : theme.error }]}>

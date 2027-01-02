@@ -2,7 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import FinFlowPopup from "./FinFlowPopup";
-import { FinFlowShadow } from "../constants/finflow-design";
+import { FinFlowShadow, visualAccent } from "../constants/finflow-design";
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -47,6 +47,7 @@ export default function CalendarioPopup({
   dataMinima?: Date;
   dataMaxima?: Date;
 }) {
+  const fundoSelecionado = visualAccent(corDestaque, false, "button");
   const [mesExibido, setMesExibido] = useState(() => valor ?? new Date());
   const [escolhendoPeriodo, setEscolhendoPeriodo] = useState(false);
 
@@ -126,7 +127,7 @@ export default function CalendarioPopup({
                     return (
                       <TouchableOpacity
                         key={mes}
-                        style={[styles.opcaoMes, ativo && { backgroundColor: corDestaque }]}
+                        style={[styles.opcaoMes, ativo && { backgroundColor: fundoSelecionado }]}
                         onPress={() => {
                           setMesExibido((data) => new Date(data.getFullYear(), indice, 1));
                           setEscolhendoPeriodo(false);
@@ -166,7 +167,7 @@ export default function CalendarioPopup({
                         accessibilityLabel={`Selecionar dia ${dia}`}
                         accessibilityState={{ disabled: bloqueado, selected: selecionado }}
                       >
-                        <View style={[styles.circuloDia, selecionado && { backgroundColor: corDestaque }]}>
+                        <View style={[styles.circuloDia, selecionado && { backgroundColor: fundoSelecionado }]}>
                           <Text style={[
                             styles.textoDia,
                             { color: selecionado ? "#FFF" : cores.texto },

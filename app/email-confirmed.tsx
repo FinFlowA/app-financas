@@ -60,7 +60,7 @@ export default function EmailConfirmedScreen() {
               </View>
               <Text style={[styles.title, { color: theme.text }]}>E-mail confirmado!</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>Sua conta foi verificada com sucesso e já está pronta para usar.</Text>
-              <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={() => router.replace("/(tabs)")} activeOpacity={0.84}>
+              <TouchableOpacity style={[styles.button, { backgroundColor: theme.action }]} onPress={() => router.replace("/(tabs)")} activeOpacity={0.84}>
                 <Text style={styles.buttonText}>Continuar no FinFlow</Text>
                 <MaterialIcons name="arrow-forward" size={19} color="#FFF" />
               </TouchableOpacity>
@@ -73,7 +73,7 @@ export default function EmailConfirmedScreen() {
               </View>
               <Text style={[styles.title, { color: theme.text }]}>Link inválido ou expirado</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>Volte ao login e solicite um novo envio da confirmação.</Text>
-              <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={() => router.replace("/login")} activeOpacity={0.84}>
+              <TouchableOpacity style={[styles.button, { backgroundColor: theme.action }]} onPress={() => router.replace("/login")} activeOpacity={0.84}>
                 <Text style={styles.buttonText}>Voltar ao login</Text>
                 <MaterialIcons name="arrow-forward" size={19} color="#FFF" />
               </TouchableOpacity>

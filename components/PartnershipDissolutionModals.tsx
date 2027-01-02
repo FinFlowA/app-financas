@@ -132,7 +132,7 @@ export default function PartnershipDissolutionModals({
               )}
             </ScrollView>
 
-            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.primary }, processando && styles.disabled]} onPress={onConfirmarResumo} disabled={processando}>
+            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.action }, processando && styles.disabled]} onPress={onConfirmarResumo} disabled={processando}>
               {processando
                 ? <ActivityIndicator color="#FFF" />
                 : <><Text style={styles.primaryButtonText}>Continuar</Text><MaterialIcons name="arrow-forward" size={18} color="#FFF" /></>}
@@ -164,7 +164,7 @@ export default function PartnershipDissolutionModals({
               </Text>
             </View>
 
-            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.primary }, processando && styles.disabled]} onPress={() => onResolverConta(true)} disabled={processando}>
+            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.action }, processando && styles.disabled]} onPress={() => onResolverConta(true)} disabled={processando}>
               {processando ? <ActivityIndicator color="#FFF" /> : <><MaterialIcons name="visibility" size={18} color="#FFF" /><Text style={styles.primaryButtonText}>Manter ativa</Text></>}
             </TouchableOpacity>
             <TouchableOpacity style={[styles.secondaryButton, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }, processando && styles.disabled]} onPress={() => onResolverConta(false)} disabled={processando}>

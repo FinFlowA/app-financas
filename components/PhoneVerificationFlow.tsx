@@ -252,7 +252,7 @@ export default function PhoneVerificationFlow({
           </View>
 
           <TouchableOpacity
-            style={[styles.primaryButton, { backgroundColor: theme.primary }, isSending && styles.disabled]}
+            style={[styles.primaryButton, { backgroundColor: theme.action }, isSending && styles.disabled]}
             onPress={() => void sendCode()}
             disabled={isSending}
             accessibilityRole="button"
@@ -301,7 +301,7 @@ export default function PhoneVerificationFlow({
           />
 
           <TouchableOpacity
-            style={[styles.primaryButton, { backgroundColor: theme.primary }, (isVerifying || code.length !== 6) && styles.disabled]}
+            style={[styles.primaryButton, { backgroundColor: theme.action }, (isVerifying || code.length !== 6) && styles.disabled]}
             onPress={() => void verifyCode()}
             disabled={isVerifying || code.length !== 6}
             accessibilityRole="button"

@@ -35,6 +35,30 @@ function exigirContraste(frente, fundo, minimo = 4.5) {
 }
 const claro = finFlowTheme(false);
 const escuro = finFlowTheme(true);
+const { corBotaoNativo } = carregar("lib/cor-botao-nativo.ts");
+for (const [dark, tema] of [[false, claro], [true, escuro]]) {
+  for (const [papel, texto, fundo] of [
+    ["neutral", tema.textMuted, tema.neutralFill],
+    ["success", tema.success, tema.successFill],
+    ["danger", tema.danger, tema.dangerFill],
+    ["info", tema.info, tema.infoFill],
+  ]) {
+    const ios = corBotaoNativo(papel, tema, "ios");
+    assert.equal(ios, texto);
+    exigirContraste(ios, tema.surface);
+    for (const plataforma of ["android", "web"]) {
+      const preenchimento = corBotaoNativo(papel, tema, plataforma);
+      assert.equal(preenchimento, fundo);
+      exigirContraste("#FFFFFF", preenchimento);
+      exigirContraste(preenchimento, tema.surface, 3);
+    }
+  }
+  // FinFlowButton (Caixinhas e Início) sempre desenha texto branco sobre o fundo ajustado.
+  for (const cor of [tema.textMuted, tema.success, tema.info, tema.danger, tema.primary,
+    tema.action, tema.link, "#59636A"]) {
+    exigirContraste("#FFFFFF", visualAccent(cor, dark, "button"));
+  }
+}
 for (const tema of [claro, escuro]) {
   for (const fundo of [tema.background, tema.surface, tema.surfaceMuted]) {
     exigirContraste(tema.text, fundo);
@@ -54,22 +78,53 @@ for (const fundo of [claro.surface, claro.background, claro.surfaceElevated, cla
 for (const acao of [claro.action, claro.confirm, claro.primary, claro.error, claro.notice, claro.link, claro.pending]) {
   exigirContraste("#FFFFFF", acao);
 }
-// Botões com rótulo branco e contorno de campo já estavam abaixo de AA
-// no escuro. Trave a paleta existente até uma revisão específica desse tema.
-assert.deepEqual([escuro.primary, escuro.action, escuro.confirm, escuro.fieldBorder],
-  ["#52B87A", "#34A164", "#2A8552", "#2A3639"]);
-const paletaEscuraOriginal = {
-  background: "#0C161A", surface: "#142226", surfaceElevated: "#1F3237",
-  surfaceMuted: "#1A2A2F", text: "#F2F6F6", textMuted: "#8E9C9F",
-  border: "#2A3639", primary: "#52B87A", primaryDark: "#79CD98",
-  primarySoft: "#1A5233", header: "#0A2B32", overlay: "rgba(2, 12, 15, 0.78)",
-};
-for (const [nome, valor] of Object.entries(paletaEscuraOriginal)) {
-  assert.equal(escuro[nome], valor, nome);
+// Superfícies e tintas medidas no app, incluindo Relatórios e Planos.
+for (const fundo of [claro.surface, claro.background, claro.surfaceElevated, claro.surfaceMuted,
+  claro.primarySoft, "#F1ECFB", "#F0F0F0", "#F5F7F5", "#F8F9FA", "#FDF1E4"]) {
+  exigirContraste(claro.textMuted, fundo, 7);
 }
-for (const cor of ["#FFFFFF", "#E9C46A", "#2A9D8F", "#E76F51", "#000000", "#457B9D"]) {
-  assert.equal(visualAccent(cor, true), cor);
-  exigirContraste("#FFFFFF", visualAccent(cor, false));
+for (const fundo of [escuro.background, escuro.surface, escuro.surfaceMuted, escuro.surfaceElevated, "#242424"]) {
+  for (const texto of [escuro.text, escuro.textMuted, escuro.success, escuro.danger, escuro.error,
+    escuro.info, escuro.warning, escuro.link, escuro.accent, escuro.primary, escuro.destructive]) {
+    exigirContraste(texto, fundo);
+  }
+  exigirContraste(escuro.fieldBorder, fundo, 3);
+}
+for (const fundo of ["#162E31", "#15312F"]) exigirContraste(escuro.success, fundo);
+exigirContraste(escuro.error, "#292527", 3);
+exigirContraste(escuro.onLight, "#EEF0F1", 3);
+exigirContraste(escuro.textMuted, "#132625");
+for (const texto of [escuro.textMuted, escuro.primary, escuro.success]) {
+  exigirContraste(texto, escuro.primarySoft);
+}
+for (const tema of [claro, escuro]) {
+  for (const fundo of [tema.action, tema.confirm, tema.successFill, tema.dangerFill,
+    tema.warningFill, tema.infoFill, tema.accentFill, tema.neutralFill]) {
+    exigirContraste("#FFFFFF", fundo);
+    exigirContraste(fundo, tema.surfaceMuted, 3);
+  }
+}
+for (const cor of ["#FFFFFF", "#E9C46A", "#2A9D8F", "#E76F51", "#000000", "#457B9D", "#8A05BE", "#3A86FF"]) {
+  for (const dark of [false, true]) {
+    exigirContraste("#FFFFFF", visualAccent(cor, dark, "fill"), 5.83);
+    exigirContraste("#FFFFFF", visualAccent(cor, dark, "button"));
+    exigirContraste(visualAccent(cor, dark), finFlowTheme(dark).surface);
+    exigirContraste(visualAccent(cor, dark), finFlowTheme(dark).surfaceMuted);
+  }
+}
+exigirContraste(visualAccent("#8A05BE", true), "#261E3D", 3);
+
+const { getEstiloBanco } = carregar("lib/cores-banco.ts");
+for (const dark of [false, true]) {
+  const generico = getEstiloBanco("", dark);
+  exigirContraste(generico.text, generico.bg);
+  assert.deepEqual(getEstiloBanco("Outro banco", dark), generico);
+  for (const nome of ["Nubank", "Nu", "Itaú", "Itau", "Inter", "Bradesco", "Banco do Brasil",
+    "BB", "Santander", "Caixa", "C6", "Carteira", "Dinheiro"]) {
+    const chip = getEstiloBanco(nome, dark);
+    assert.notDeepEqual(chip, generico, nome);
+    exigirContraste(chip.text, chip.bg);
+  }
 }
 console.log("Contraste dos temas verificado.");
 

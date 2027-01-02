@@ -5,7 +5,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { finFlowTheme, FinFlowColors } from "../../constants/finflow-design";
+import { finFlowTheme, FinFlowColors, FLOATING_BAR_HEIGHT, FLOATING_BAR_GAP } from "../../constants/finflow-design";
 import { useAppTheme } from "../_layout"; // Puxando nossa memória global!
 
 const VISIBLE_TABS = [
@@ -21,8 +21,7 @@ const VISIBLE_TABS = [
 // barra "flutuar" em vez de ficar encostada/colada no rodapé.
 // A barra exibe apenas ícones: o nome de cada aba fica só no
 // accessibilityLabel, por isso a altura não reserva espaço para texto.
-const FLOATING_BAR_HEIGHT = 58;
-const FLOATING_BAR_GAP = 14;
+
 
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const { isDark } = useAppTheme();

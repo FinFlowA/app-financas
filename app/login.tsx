@@ -860,7 +860,7 @@ export default function LoginScreen() {
                 <TouchableOpacity
                   style={[
                     styles.mainButton,
-                    { backgroundColor: theme.primary },
+                    { backgroundColor: theme.action },
                     (loading || !!bloqueadoAte) && [styles.buttonDisabled, { backgroundColor: theme.border }],
                   ]}
                   onPress={
@@ -944,15 +944,15 @@ export default function LoginScreen() {
                 </TouchableOpacity>
                 <View style={[styles.modalIcon, { backgroundColor: `${modalErro.cor ?? theme.error}1F` }]}>
                   <MaterialIcons
-                    name={modalErro.cor === "#2A9D8F" ? "check-circle" : "error-outline"}
+                    name={modalErro.cor === theme.action ? "check-circle" : "error-outline"}
                     size={34}
-                    color={modalErro.cor ?? theme.error}
+                    color={modalErro.cor === theme.action ? theme.primary : modalErro.cor ?? theme.error}
                   />
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>{modalErro.titulo}</Text>
                 <Text style={[styles.modalMessage, { color: theme.textMuted }]}>{modalErro.mensagem}</Text>
                 <TouchableOpacity
-                  style={[styles.modalButton, { backgroundColor: modalErro.cor ?? theme.error }]}
+                  style={[styles.modalButton, { backgroundColor: modalErro.cor === theme.action ? theme.action : modalErro.cor === theme.notice ? theme.warningFill : theme.dangerFill }]}
                   onPress={() => setModalErro(null)}
                   activeOpacity={0.84}
                 >

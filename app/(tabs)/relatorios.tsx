@@ -643,7 +643,7 @@ export default function RelatoriosScreen() {
               <Text style={[styles.legendaTxt, { color: Cores.textoSecundario }]}>Saldo atual</Text>
             </View>
             <View style={styles.legendaItem}>
-              <View style={[styles.legendaLinha, { backgroundColor: "#888" }]} />
+              <View style={[styles.legendaLinha, { backgroundColor: novoTema.textMuted }]} />
               <Text style={[styles.legendaTxt, { color: Cores.textoSecundario }]}>Projetado</Text>
             </View>
           </View>
@@ -734,7 +734,7 @@ export default function RelatoriosScreen() {
                 const dy = pt2.y - pt.y;
                 const len = Math.sqrt(dx * dx + dy * dy);
                 const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-                const lineCor = pt.isFuture ? (isDark ? "#888888" : novoTema.textMuted) : Cores.linhaBalance;
+                const lineCor = pt.isFuture ? novoTema.textMuted : Cores.linhaBalance;
                 return (
                   <View key={i} style={{
                     position: "absolute",
@@ -756,7 +756,7 @@ export default function RelatoriosScreen() {
                 const balPt = balancePoints.find(p => p.mesIdx === mes.mesIdx);
                 const dotY = balPt ? balPt.y : null;
                 const dotCor = balPt
-                  ? (balPt.isFuture ? (isDark ? "#888888" : novoTema.textMuted) : Cores.linhaBalance)
+                  ? (balPt.isFuture ? novoTema.textMuted : Cores.linhaBalance)
                   : Cores.textoSecundario;
 
                 return (
@@ -801,7 +801,7 @@ export default function RelatoriosScreen() {
                             position: "absolute",
                             top: dotY < 28 ? dotY + 14 : dotY - 22,
                             left: barSectionWidth / 2 - 28,
-                            backgroundColor: dotCor,
+                            backgroundColor: balPt!.isFuture ? novoTema.neutralFill : novoTema.action,
                             paddingHorizontal: 6,
                             paddingVertical: 2,
                             borderRadius: 6,

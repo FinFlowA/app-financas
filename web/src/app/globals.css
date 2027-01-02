@@ -38,7 +38,7 @@
   --background: #f3f6f7;
   --surface-raised: #f7fafb;
   --foreground: #162d32;
-  --foreground-muted: #475d64;
+  --foreground-muted: #334a50;
   --border: #c5d2d5;
   --border-strong: #72858a;
   --ff-primary: #08663f;
@@ -62,7 +62,15 @@
 html.dark {
   color-scheme: dark;
   /* Tons 300/400 — os 500+ das ramps não passam contraste sobre fundo escuro */
-  --ff-primary: #52b87a;
+  --ff-primary: #72da98;
+  --ff-action-primary: #22814f;
+  --ff-action-primary-hover: #19683e;
+  --ff-red: #ff958e;
+  --ff-danger-soft: #3a2422;
+  --ff-blue: #8fb5ff;
+  --ff-purple: #bd9aff;
+  --ff-focus: #72da98;
+  --ff-mint-on-dark: #95dfa7;
   --ff-primary-dark: #79cd98;
   --ff-primary-soft: #1a5233;
   --ff-primary-bright: #6fadbb;
@@ -72,9 +80,9 @@ html.dark {
   --surface-raised: #1f3237;
   --surface-muted: #1a2a2f;
   --foreground: #f2f6f6;
-  --foreground-muted: #8e9c9f;
+  --foreground-muted: #bed0d2;
   --border: #2a3639;
-  --border-strong: #374144;
+  --border-strong: #72858a;
   --header: #0a2b32;
   --shadow-color: 0 0 0;
 }
@@ -205,6 +213,14 @@ textarea:disabled {
   background-color: var(--ff-action-primary-hover);
 }
 
+html.dark .bg-blue.text-white {
+  color: var(--background);
+}
+
+html.dark .ff-tinted-icon {
+  color: color-mix(in srgb, currentColor 55%, var(--foreground));
+}
+
 .bg-red.text-white {
   background-color: var(--ff-action-danger);
   color: var(--ff-on-action);
@@ -255,11 +271,6 @@ textarea:focus-visible {
   border-color: color-mix(in srgb, var(--ff-primary) 75%, var(--border));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ff-primary) 17%, transparent);
   outline: none;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: color-mix(in srgb, var(--foreground-muted) 75%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -1117,21 +1128,21 @@ html:not(.dark) .ff-sidebar-link[data-active="true"]::before {
   background: var(--ff-primary);
 }
 
-html:not(.dark) :is(input, textarea, select):not(:disabled) {
+html:root :is(input, textarea, select):not(:disabled) {
   border-color: var(--border-strong);
   accent-color: var(--ff-primary);
 }
 
-html:not(.dark) :is(input, textarea)::placeholder {
+html:root :is(input, textarea)::placeholder {
   color: var(--foreground-muted);
   opacity: 1;
 }
 
-html:not(.dark) :is(input, textarea, select)[aria-invalid="true"] {
+html:root :is(input, textarea, select)[aria-invalid="true"] {
   border-color: var(--ff-red);
 }
 
-html:not(.dark) :is(input, textarea, select, a, button, summary, .ff-focus):focus-visible {
+html:root :is(input, textarea, select, a, button, summary, .ff-focus):focus-visible {
   outline: 3px solid var(--ff-focus);
   outline-offset: 3px;
 }

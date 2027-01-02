@@ -31,12 +31,22 @@ for (const selector of [":root:not(.dark)", "html.dark"]) {
   it(selector + " mantém os textos legíveis no fundo e nos cards", () => {
     for (const surface of ["background", "surface", "surface-muted", "surface-raised"]) {
       check("foreground", surface);
-      check("foreground-muted", surface);
+      check("foreground-muted", surface, selector === "html.dark" ? 4.5 : 7);
     }
   });
 
-  if (selector === "html.dark") continue;
-  it("mantém o contraste de ações, selos, campos e foco no claro", () => {
+  it(selector + " mantém o secundário nos extremos medidos dos cards", () => {
+    const muted = luminance(palette["foreground-muted"]);
+    if (selector === "html.dark") {
+      // Saldo geral
+      expect((muted + 0.05) / (0.091 + 0.05)).toBeGreaterThanOrEqual(4.5);
+    } else {
+      // Preferências de saldo previsto
+      expect((0.748 + 0.05) / (muted + 0.05)).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it(selector + " mantém o contraste de ações, selos, campos e foco", () => {
     check("ff-on-action", "ff-action-primary");
     check("ff-on-action", "ff-action-primary-hover");
     check("ff-primary", "ff-primary-soft");
@@ -48,18 +58,18 @@ for (const selector of [":root:not(.dark)", "html.dark"]) {
         check(tone, surface);
       }
     }
-    expect(css).toMatch(/html:not\(\.dark\) :is\(input, textarea\)::placeholder\s*\{\s*color: var\(--foreground-muted\);\s*opacity: 1;/);
+    expect(css).toMatch(/html:root :is\(input, textarea\)::placeholder\s*\{\s*color: var\(--foreground-muted\);\s*opacity: 1;/);
   });
 }
 
-it("mint sobre o cabeçalho verde fixo da conciliação fica legível no claro sem mudar o escuro", () => {
+it("mint sobre o cabeçalho verde fixo da conciliação fica legível nos dois temas", () => {
   const claro = { ...tokens(":root"), ...tokens(":root:not(.dark)") };
   const escuro = { ...tokens(":root"), ...tokens("html.dark") };
   const heroMaisClaro = "075f50"; // início do gradiente fixo do cabeçalho
-  const a = luminance(claro["ff-mint-on-dark"]);
-  const b = luminance(heroMaisClaro);
-  expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
-  expect(escuro["ff-mint-on-dark"].toLowerCase()).toBe("6fcb84");
+  for (const palette of [claro, escuro]) {
+    const a = luminance(palette["ff-mint-on-dark"]);
+    expect((a + 0.05) / (luminance(heroMaisClaro) + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
   const conciliacao = readFileSync("src/app/(dashboard)/conciliacao/reconciliation-workspace.tsx", "utf8");
   expect(conciliacao).toContain('text-mint-on-dark">Conferência bancária');
 });
