@@ -1,3 +1,5 @@
+import { useTheme } from "@react-navigation/native";
+import { finFlowTheme } from "../constants/finflow-design";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -18,6 +20,8 @@ export default function CampoContato({ tipo, valor, onMudar, cores }: {
   onMudar: (id: number | null) => void;
   cores: Cores;
 }) {
+  const { dark } = useTheme();
+  const tema = finFlowTheme(dark);
   const { espaco } = useEspaco();
   const empresaId = espaco.empresaId;
   const [contatos, setContatos] = useState<Contato[]>([]);
@@ -75,9 +79,9 @@ export default function CampoContato({ tipo, valor, onMudar, cores }: {
               {[{ id: null as number | null, nome: `Sem ${rotulo.toLowerCase()}` }, ...opcoes.map((contato) => ({ id: contato.id as number | null, nome: contato.nome }))].map((opcao) => {
                 const selecionado = opcao.id === valor;
                 return (
-                  <TouchableOpacity key={String(opcao.id)} accessibilityRole="button" accessibilityState={{ selected: selecionado }} onPress={() => { onMudar(opcao.id); setAberto(false); }} style={[styles.opcao, { borderColor: selecionado ? "#34A164" : cores.borda }]}>
+                  <TouchableOpacity key={String(opcao.id)} accessibilityRole="button" accessibilityState={{ selected: selecionado }} onPress={() => { onMudar(opcao.id); setAberto(false); }} style={[styles.opcao, { borderColor: selecionado ? tema.action : cores.borda }]}>
                     <Text style={[styles.opcaoTexto, { color: cores.texto }]} numberOfLines={1}>{opcao.nome}</Text>
-                    {selecionado && <MaterialIcons name="check" size={18} color="#34A164" />}
+                    {selecionado && <MaterialIcons name="check" size={18} color={tema.action} />}
                   </TouchableOpacity>
                 );
               })}
@@ -85,9 +89,9 @@ export default function CampoContato({ tipo, valor, onMudar, cores }: {
             <Text style={[styles.subtitulo, { color: cores.textoSecundario }]}>Cadastrar novo {rotulo.toLowerCase()}</Text>
             <View style={styles.linha}>
               <TextInput value={novoNome} onChangeText={setNovoNome} placeholder="Nome" placeholderTextColor={cores.textoSecundario} maxLength={100} style={[styles.input, { color: cores.texto, borderColor: cores.borda }]} />
-              <TouchableOpacity disabled={salvando} onPress={cadastrar} style={styles.botao}>{salvando ? <ActivityIndicator color="#FFF" /> : <Text style={styles.botaoTexto}>Adicionar</Text>}</TouchableOpacity>
+              <TouchableOpacity disabled={salvando} onPress={cadastrar} style={[styles.botao, { backgroundColor: tema.action }]}>{salvando ? <ActivityIndicator color="#FFF" /> : <Text style={styles.botaoTexto}>Adicionar</Text>}</TouchableOpacity>
             </View>
-            {erro && <Text style={styles.erro}>{erro}</Text>}
+            {erro && <Text style={[styles.erro, !dark && { color: tema.danger }]}>{erro}</Text>}
             <Text style={[styles.rodape, { color: cores.textoSecundario }]}>Documento, telefone e e-mail: no site, em Clientes e fornecedores.</Text>
           </Pressable>
         </Pressable>

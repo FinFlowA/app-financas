@@ -1,8 +1,8 @@
 .page {
   width: 100%;
   /* Azul do Finn: o brilho do mascote. As ações continuam no verde do FinFlow. */
-  --finn-blue: #4b9dff;
-  --finn-blue-text: #2f6fd6;
+  --finn-blue: var(--ff-blue);
+  --finn-blue-text: var(--ff-blue);
   --finn-glow: color-mix(in srgb, var(--finn-blue) 38%, transparent);
 }
 

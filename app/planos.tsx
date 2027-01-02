@@ -1,3 +1,4 @@
+import { finFlowTheme } from "../constants/finflow-design";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
@@ -15,16 +16,20 @@ const PLANOS: readonly Plano[] = [
 export default function PlanosScreen() {
   const { isDark } = useAppTheme();
   const router = useRouter();
-  const colors = { background: isDark ? "#0C1818" : "#F5F7F5", text: isDark ? "#F5FAF8" : "#17302D", muted: isDark ? "#9DB0AD" : "#60716E", card: isDark ? "#132625" : "#FFFFFF", border: isDark ? "#29413E" : "#D9E5E1" };
+  const theme = finFlowTheme(isDark);
+  const colors = { background: isDark ? "#0C1818" : "#F5F7F5", text: isDark ? "#F5FAF8" : "#17302D", muted: isDark ? "#9DB0AD" : theme.textMuted, card: isDark ? "#132625" : "#FFFFFF", border: isDark ? "#29413E" : theme.border };
   return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
     <View style={styles.header}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8} onPress={() => router.back()} style={styles.back}><MaterialIcons name="arrow-back" size={24} color={colors.text} /></TouchableOpacity><Text style={[styles.headerTitle, { color: colors.text }]}>Planos FinFlow</Text><View style={styles.headerSpacer} /></View>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.intro}><Text style={[styles.eyebrow, { color: "#54B689" }]}>ESCOLHA SEU PLANO</Text><Text style={[styles.title, { color: colors.text }]}>Cresça no seu ritmo</Text><Text style={[styles.copy, { color: colors.muted }]}>Os planos já estão definidos. As cobranças continuam desativadas nesta versão local.</Text></View>
-      {PLANOS.map((plan, index) => <View key={plan.name} style={[styles.card, { backgroundColor: colors.card, borderColor: index === 1 ? plan.accent : colors.border }]}>
-        <View style={styles.cardTop}><View style={styles.cardHeading}><Text style={[styles.planName, { color: colors.text }]}>{plan.name}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{plan.subtitle}</Text></View>{plan.badge ? <Text style={[styles.badge, { color: plan.accent, borderColor: `${plan.accent}66`, backgroundColor: `${plan.accent}18` }]}>{plan.badge}</Text> : null}</View>
-        <View style={styles.items}>{plan.items.map((item) => <View key={item} style={styles.item}><MaterialIcons name="check-circle" size={18} color={plan.accent} /><Text style={[styles.itemText, { color: colors.text }]}>{item}</Text></View>)}</View>
+      <View style={styles.intro}><Text style={[styles.eyebrow, { color: isDark ? "#54B689" : theme.primary }]}>ESCOLHA SEU PLANO</Text><Text style={[styles.title, { color: colors.text }]}>Cresça no seu ritmo</Text><Text style={[styles.copy, { color: colors.muted }]}>Os planos já estão definidos. As cobranças continuam desativadas nesta versão local.</Text></View>
+      {PLANOS.map((plan, index) => {
+        const accent = isDark ? plan.accent : index === 2 ? theme.warning : theme.primary;
+        return <View key={plan.name} style={[styles.card, { backgroundColor: colors.card, borderColor: index === 1 ? accent : colors.border }]}>
+        <View style={styles.cardTop}><View style={styles.cardHeading}><Text style={[styles.planName, { color: colors.text }]}>{plan.name}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{plan.subtitle}</Text></View>{plan.badge ? <Text style={[styles.badge, { color: accent, borderColor: `${accent}66`, backgroundColor: `${accent}18` }]}>{plan.badge}</Text> : null}</View>
+        <View style={styles.items}>{plan.items.map((item) => <View key={item} style={styles.item}><MaterialIcons name="check-circle" size={18} color={accent} /><Text style={[styles.itemText, { color: colors.text }]}>{item}</Text></View>)}</View>
         <View style={[styles.disabledButton, { borderColor: colors.border }]}><MaterialIcons name="lock-outline" size={18} color={colors.muted} /><Text style={[styles.disabledText, { color: colors.muted }]}>{index === 0 ? "Plano inicial" : "Assinatura em breve"}</Text></View>
-      </View>)}
+      </View>;
+      })}
       <Text style={[styles.note, { color: colors.muted }]}>Parcelas e recorrências contam no mês do vencimento. Transferências contam uma vez. Uma conta compartilhada ocupa uma vaga de cada participante após o aceite.</Text>
     </ScrollView>
   </SafeAreaView>;

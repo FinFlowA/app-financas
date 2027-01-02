@@ -1,3 +1,4 @@
+import { finFlowTheme } from "../constants/finflow-design";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -21,9 +22,10 @@ export default function SeletorEspaco({ userId, isDark }: { userId: string; isDa
   if (!disponivel && ativas.length === 0) return null;
 
   const atual = ativas.find((empresa) => empresa.id === espaco.empresaId);
+  const tema = finFlowTheme(isDark);
   const cores = isDark
     ? { fundo: "#132227", texto: "#F7F9F9", suave: "#9DB0B4", borda: "#24363B" }
-    : { fundo: "#FFFFFF", texto: "#263437", suave: "#5C6F73", borda: "#E2E8E8" };
+    : { fundo: tema.surface, texto: tema.text, suave: tema.textMuted, borda: tema.fieldBorder };
 
   const escolher = async (empresaId: number | null) => {
     setAberto(false);
@@ -63,10 +65,10 @@ export default function SeletorEspaco({ userId, isDark }: { userId: string; isDa
               {[{ id: null as number | null, nome: "Pessoal", cor: "#6FCB84" }, ...ativas.map((empresa) => ({ id: empresa.id as number | null, nome: empresa.nome, cor: empresa.cor }))].map((opcao) => {
                 const selecionado = opcao.id === espaco.empresaId;
                 return (
-                  <TouchableOpacity key={String(opcao.id)} accessibilityRole="button" accessibilityState={{ selected: selecionado }} onPress={() => escolher(opcao.id)} style={[styles.opcao, { borderColor: selecionado ? "#34A164" : cores.borda }]}>
+                  <TouchableOpacity key={String(opcao.id)} accessibilityRole="button" accessibilityState={{ selected: selecionado }} onPress={() => escolher(opcao.id)} style={[styles.opcao, { borderColor: selecionado ? tema.action : cores.borda }]}>
                     <View style={[styles.ponto, { backgroundColor: opcao.cor }]} />
                     <Text style={[styles.opcaoTexto, { color: cores.texto }]} numberOfLines={1}>{opcao.nome}</Text>
-                    {selecionado && <MaterialIcons name="check" size={18} color="#34A164" />}
+                    {selecionado && <MaterialIcons name="check" size={18} color={tema.action} />}
                   </TouchableOpacity>
                 );
               })}
@@ -74,14 +76,14 @@ export default function SeletorEspaco({ userId, isDark }: { userId: string; isDa
             {disponivel && (criando ? (
               <View style={{ marginTop: 10 }}>
                 <TextInput value={nome} onChangeText={setNome} placeholder="Nome da empresa" placeholderTextColor={cores.suave} maxLength={80} style={[styles.input, { color: cores.texto, borderColor: cores.borda }]} />
-                {erro && <Text style={styles.erro}>{erro}</Text>}
+                {erro && <Text style={[styles.erro, !isDark && { color: tema.danger }]}>{erro}</Text>}
                 <View style={styles.linha}>
                   <TouchableOpacity onPress={() => { setCriando(false); setErro(null); }} style={[styles.botao, { borderColor: cores.borda, borderWidth: 1 }]}><Text style={{ color: cores.suave, fontWeight: "700" }}>Cancelar</Text></TouchableOpacity>
-                  <TouchableOpacity disabled={salvando} onPress={criar} style={[styles.botao, { backgroundColor: "#34A164" }]}>{salvando ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: "#FFF", fontWeight: "800" }}>Criar</Text>}</TouchableOpacity>
+                  <TouchableOpacity disabled={salvando} onPress={criar} style={[styles.botao, { backgroundColor: tema.action }]}>{salvando ? <ActivityIndicator color="#FFF" /> : <Text style={{ color: "#FFF", fontWeight: "800" }}>Criar</Text>}</TouchableOpacity>
                 </View>
               </View>
             ) : (
-              <TouchableOpacity onPress={() => setCriando(true)} style={styles.nova}><MaterialIcons name="add" size={18} color="#34A164" /><Text style={styles.novaTexto}>Nova empresa</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setCriando(true)} style={styles.nova}><MaterialIcons name="add" size={18} color={tema.action} /><Text style={[styles.novaTexto, { color: tema.action }]}>Nova empresa</Text></TouchableOpacity>
             ))}
             <Text style={[styles.rodape, { color: cores.suave }]}>Editar e arquivar empresas: no site, em Empresas.</Text>
           </Pressable>

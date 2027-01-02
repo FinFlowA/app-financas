@@ -77,13 +77,13 @@ export default function MfaChallengeScreen({ isDark, userId }: { isDark: boolean
           placeholderTextColor={theme.textMuted}
           onSubmitEditing={() => void confirmar()}
           accessibilityLabel="Código de 6 dígitos"
-          style={[styles.campo, { color: theme.text, borderColor: erro ? "#E76F51" : theme.border, backgroundColor: theme.surface }]}
+          style={[styles.campo, { color: theme.text, borderColor: erro ? theme.danger : theme.fieldBorder, backgroundColor: theme.surface }]}
         />
 
         {!!erro && (
           <View style={styles.erro}>
-            <MaterialIcons name="error-outline" size={18} color="#E76F51" />
-            <Text style={styles.erroTexto}>{erro}</Text>
+            <MaterialIcons name="error-outline" size={18} color={theme.danger} />
+            <Text style={[styles.erroTexto, { color: theme.danger }]}>{erro}</Text>
           </View>
         )}
 

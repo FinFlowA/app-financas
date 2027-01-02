@@ -986,3 +986,69 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+:global(html:not(.dark)) .page {
+  --auth-accent: var(--ff-primary);
+  --auth-accent-strong: var(--ff-primary-dark);
+  --auth-ink: var(--foreground);
+  --auth-muted: var(--foreground-muted);
+  --auth-line: var(--border);
+  background: radial-gradient(ellipse at 10% 20%, var(--ff-primary-soft), transparent 58%), var(--background);
+}
+
+:global(html:not(.dark)) .page :is(.brandName, .brandTitle, .featureLabel, .formTitle, .label, .label span, .socialButton, .buttonSecondary),
+:global(html:not(.dark)) .splashBrand { color: var(--foreground); }
+
+:global(html:not(.dark)) .page :is(.brandDescription, .featureDescription, .formDescription, .legalFooter, .helper, .formPrompt, .divider, .checkboxRow),
+:global(html:not(.dark)) .splashLabel { color: var(--foreground-muted); }
+
+:global(html:not(.dark)) .page :is(.brandEyebrow, .formEyebrow, .brandTitleAccent, .textLink, .legalLink, .passwordToggle) {
+  color: var(--ff-primary);
+}
+
+:global(html:not(.dark)) .page :is(.featureItem, .formCard, .socialButton, .checkboxRow, .input),
+:global(html:not(.dark)) .splash {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--ff-elevation);
+}
+
+:global(html:not(.dark)) .page .input {
+  color-scheme: light;
+  color: var(--foreground);
+  box-shadow: none;
+  border-color: var(--border-strong);
+}
+
+:global(html:not(.dark)) .page .input:-webkit-autofill {
+  -webkit-text-fill-color: var(--foreground);
+  box-shadow: 0 0 0 1000px var(--surface) inset;
+}
+
+:global(html:not(.dark)) .page .input[aria-invalid="true"] { border-color: var(--ff-red); }
+:global(html:not(.dark)) .page .fieldError { color: var(--ff-red); }
+
+:global(html:not(.dark)) .page :is(.featureIcon, .feedbackSuccess) {
+  color: var(--ff-primary-dark);
+  background: var(--ff-primary-soft);
+  border-color: var(--ff-primary);
+}
+
+:global(html:not(.dark)) .page .feedbackError {
+  color: var(--ff-red);
+  background: var(--ff-danger-soft);
+  border-color: currentColor;
+}
+
+:global(html:not(.dark)) .page .feedbackError::before,
+:global(html:not(.dark)) .page .feedbackSuccess::before { color: inherit; }
+:global(html:not(.dark)) .page .divider::before,
+:global(html:not(.dark)) .page .divider::after { background: var(--border); }
+:global(html:not(.dark)) .page :is(.buttonSecondary, .socialButton, .checkboxRow) { border-color: var(--border-strong); }
+:global(html:not(.dark)) .page :is(.buttonSecondary, .socialButton, .checkboxRow):hover { background: var(--ff-primary-soft); }
+:global(html:not(.dark)) .page .buttonPrimary {
+  background: var(--ff-action-primary);
+  color: var(--ff-on-action);
+}
+:global(html:not(.dark)) .page .buttonPrimary:hover:not(:disabled) { background: var(--ff-action-primary-hover); }
+:global(html:not(.dark)) .page :is(.textLink, .legalLink):hover { text-decoration: underline; }

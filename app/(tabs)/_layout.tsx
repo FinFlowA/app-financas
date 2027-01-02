@@ -72,7 +72,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       style={[styles.floatingBar, { height: FLOATING_BAR_HEIGHT, bottom: floatingBarBottom, backgroundColor: theme.surface, borderColor: theme.border }]}
     >
       {barWidth > 0 && (
-        <Animated.View pointerEvents="none" style={[styles.slidingIndicator, { left: 1 + (itemWidth - 50) / 2, transform: [{ translateX: indicatorTranslate }] }]} />
+        <Animated.View pointerEvents="none" style={[styles.slidingIndicator, { backgroundColor: theme.action, left: 1 + (itemWidth - 50) / 2, transform: [{ translateX: indicatorTranslate }] }]} />
       )}
       {VISIBLE_TABS.map((tab) => {
         const route = state.routes.find((candidate) => candidate.name === tab.name);

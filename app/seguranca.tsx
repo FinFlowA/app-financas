@@ -23,7 +23,6 @@ import type { Factor } from "@supabase/supabase-js";
 
 import Button from "../components/FinFlowButton";
 import {
-  FinFlowColors,
   FinFlowRadius,
   FinFlowShadow,
   finFlowTheme,
@@ -101,7 +100,7 @@ function SecurityPasswordField({
   return (
     <View style={styles.fieldGroup}>
       <Text style={[styles.fieldLabel, { color: theme.text }]}>{label}</Text>
-      <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+      <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.fieldBorder }]}>
         <View style={[styles.inputIcon, { backgroundColor: theme.primarySoft }]}>
           <MaterialIcons name="lock-outline" size={19} color={theme.primary} />
         </View>
@@ -650,7 +649,7 @@ export default function SegurancaScreen() {
                     </Text>
                     <TextInput
                       onFocus={() => mostrarCampoAcimaDoTeclado()}
-                      style={[styles.codeInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}
+                      style={[styles.codeInput, { color: theme.text, borderColor: theme.fieldBorder, backgroundColor: theme.surfaceMuted }]}
                       placeholder="000000"
                       placeholderTextColor={theme.textMuted}
                       value={unlockCode}
@@ -744,10 +743,10 @@ export default function SegurancaScreen() {
                     <TouchableOpacity
                       onPress={() => void removeFactor(factor.id)}
                       disabled={isMfaBusy}
-                      style={[styles.factorRemove, removalCandidate === factor.id && { backgroundColor: FinFlowColors.red }]}
+                      style={[styles.factorRemove, removalCandidate === factor.id && { backgroundColor: theme.error }]}
                       accessibilityRole="button"
                     >
-                      <Text style={[styles.factorRemoveText, { color: removalCandidate === factor.id ? "#FFF" : FinFlowColors.red }]}>
+                      <Text style={[styles.factorRemoveText, { color: removalCandidate === factor.id ? "#FFF" : theme.error }]}>
                         {removalCandidate === factor.id ? (factors.length === 1 ? "Confirmar: desativar" : "Confirmar") : "Remover"}
                       </Text>
                     </TouchableOpacity>
@@ -771,7 +770,7 @@ export default function SegurancaScreen() {
                     <Text style={[styles.enrollStep, { color: theme.text }]}>2. Digite o código que o app mostra agora</Text>
                     <TextInput
                       onFocus={() => mostrarCampoAcimaDoTeclado()}
-                      style={[styles.codeInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+                      style={[styles.codeInput, { color: theme.text, borderColor: theme.fieldBorder, backgroundColor: theme.surface }]}
                       placeholder="000000"
                       placeholderTextColor={theme.textMuted}
                       value={enrollCode}
@@ -834,8 +833,8 @@ export default function SegurancaScreen() {
                   </View>
                 </View>
                 <View style={styles.dataRowLast}>
-                  <View style={[styles.dataIcon, { backgroundColor: `${FinFlowColors.blue}16` }]}>
-                    <MaterialIcons name="phone-android" size={19} color={FinFlowColors.blue} />
+                  <View style={[styles.dataIcon, { backgroundColor: `${theme.link}16` }]}>
+                    <MaterialIcons name="phone-android" size={19} color={theme.link} />
                   </View>
                   <View style={styles.dataCopy}>
                     <Text style={[styles.dataLabel, { color: theme.textMuted }]}>Telefone</Text>
@@ -853,8 +852,8 @@ export default function SegurancaScreen() {
                 <Text style={[styles.cardDescription, { color: theme.textMuted }]}>A mudança só será concluída depois que você abrir o link de confirmação.</Text>
 
                 {pendingEmail ? (
-                  <View style={[styles.pendingNotice, { backgroundColor: `${FinFlowColors.orange}12`, borderColor: `${FinFlowColors.orange}45` }]}>
-                    <MaterialIcons name="mark-email-unread" size={19} color={FinFlowColors.orange} />
+                  <View style={[styles.pendingNotice, { backgroundColor: `${theme.notice}12`, borderColor: `${theme.notice}45` }]}>
+                    <MaterialIcons name="mark-email-unread" size={19} color={theme.notice} />
                     <View style={styles.pendingCopy}>
                       <Text style={[styles.pendingTitle, { color: theme.text }]}>Confirmação pendente</Text>
                       <Text style={[styles.pendingText, { color: theme.textMuted }]} numberOfLines={2}>{pendingEmail}</Text>
@@ -862,7 +861,7 @@ export default function SegurancaScreen() {
                   </View>
                 ) : null}
 
-                <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+                <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.fieldBorder }]}>
                   <View style={[styles.inputIcon, { backgroundColor: theme.primarySoft }]}>
                     <MaterialIcons name="alternate-email" size={19} color={theme.primary} />
                   </View>
@@ -898,7 +897,7 @@ export default function SegurancaScreen() {
                 <Text style={[styles.cardDescription, { color: theme.textMuted }]}>
                   Enquanto não houver verificação, este número não será usado para entrar, recuperar a conta ou comprovar sua identidade.
                 </Text>
-                <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+                <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.fieldBorder }]}>
                   <View style={[styles.inputIcon, { backgroundColor: theme.primarySoft }]}>
                     <MaterialIcons name="phone-android" size={19} color={theme.primary} />
                   </View>
@@ -964,13 +963,13 @@ export default function SegurancaScreen() {
                 />
 
                 {confirmPassword ? (
-                  <View style={[styles.passwordMatch, { backgroundColor: validatePassword(newPassword).valid && newPassword === confirmPassword ? `${theme.primary}12` : `${FinFlowColors.red}12` }]}>
+                  <View style={[styles.passwordMatch, { backgroundColor: validatePassword(newPassword).valid && newPassword === confirmPassword ? `${theme.primary}12` : `${theme.error}12` }]}>
                     <MaterialIcons
                       name={validatePassword(newPassword).valid && newPassword === confirmPassword ? "check-circle" : "error-outline"}
                       size={17}
-                      color={validatePassword(newPassword).valid && newPassword === confirmPassword ? theme.primary : FinFlowColors.red}
+                      color={validatePassword(newPassword).valid && newPassword === confirmPassword ? theme.primary : theme.error}
                     />
-                    <Text style={[styles.passwordMatchText, { color: validatePassword(newPassword).valid && newPassword === confirmPassword ? theme.primary : FinFlowColors.red }]}>
+                    <Text style={[styles.passwordMatchText, { color: validatePassword(newPassword).valid && newPassword === confirmPassword ? theme.primary : theme.error }]}>
                       {validatePassword(newPassword).valid && newPassword === confirmPassword ? "As senhas conferem" : "Confira a senha e os requisitos acima"}
                     </Text>
                   </View>
@@ -978,7 +977,7 @@ export default function SegurancaScreen() {
 
                 <Button
                   title={isUpdatingPassword ? "Alterando..." : "Alterar senha"}
-                  color={FinFlowColors.blue}
+                  color={theme.link}
                   disabled={isUpdatingPassword || !newPassword || !confirmPassword}
                   onPress={() => void updatePassword()}
                   style={styles.fullButton}

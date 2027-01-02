@@ -48,13 +48,13 @@ export default function DefinePasswordScreen() {
           </View>
           <Text style={[styles.title, { color: theme.text }]}>Defina sua senha</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>Seu acesso pelo Google já está confirmado. Crie também uma senha para recuperar e acessar sua conta com segurança.</Text>
-          <View style={[styles.inputRow, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+          <View style={[styles.inputRow, { borderColor: theme.fieldBorder, backgroundColor: theme.surfaceMuted }]}>
             <TextInput value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} placeholder="Nova senha" placeholderTextColor={theme.textMuted} style={[styles.input, { color: theme.text }]} autoCapitalize="none" autoComplete="new-password" />
             <TouchableOpacity onPress={() => setPasswordVisible((value) => !value)} accessibilityRole="button" accessibilityLabel={passwordVisible ? "Ocultar senha" : "Mostrar senha"} accessibilityState={{ selected: passwordVisible }} style={styles.eye}>
               <MaterialIcons name={passwordVisible ? "visibility-off" : "visibility"} size={22} color={theme.textMuted} />
             </TouchableOpacity>
           </View>
-          <View style={[styles.inputRow, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+          <View style={[styles.inputRow, { borderColor: theme.fieldBorder, backgroundColor: theme.surfaceMuted }]}>
             <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry={!confirmationVisible} placeholder="Confirme a senha" placeholderTextColor={theme.textMuted} style={[styles.input, { color: theme.text }]} autoCapitalize="none" autoComplete="new-password" />
             <TouchableOpacity onPress={() => setConfirmationVisible((value) => !value)} accessibilityRole="button" accessibilityLabel={confirmationVisible ? "Ocultar confirmação da senha" : "Mostrar confirmação da senha"} accessibilityState={{ selected: confirmationVisible }} style={styles.eye}>
               <MaterialIcons name={confirmationVisible ? "visibility-off" : "visibility"} size={22} color={theme.textMuted} />

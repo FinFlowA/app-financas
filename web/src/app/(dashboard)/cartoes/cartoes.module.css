@@ -359,6 +359,10 @@
   margin-top: 12px;
   overflow: hidden;
   border-radius: 99px;
+  background: var(--border);
+}
+
+:global(html.dark) .usageTrack {
   background: color-mix(in srgb, var(--surface-muted) 78%, transparent);
 }
 

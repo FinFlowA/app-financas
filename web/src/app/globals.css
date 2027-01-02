@@ -7,6 +7,8 @@
   --ff-primary-soft: #ecf8f0;
   --ff-primary-bright: #418e9f;
   --ff-mint: #6fcb84;
+  /* Mint para texto sobre fundo verde-escuro fixo (igual nos dois temas). */
+  --ff-mint-on-dark: #6fcb84;
   --ff-blue: #5c86ef;
   --ff-orange: #f09a63;
   --ff-red: #c0392e;
@@ -27,6 +29,34 @@
   --border-strong: #c4cdcf;
   --header: #0e3b45;
   --shadow-color: 19 24 25;
+}
+
+/* Valores exclusivos do claro. A paleta base também alimenta o escuro. */
+:root:not(.dark) {
+  --ff-mint-on-dark: #95dfa7;
+  color-scheme: light;
+  --background: #f3f6f7;
+  --surface-raised: #f7fafb;
+  --foreground: #162d32;
+  --foreground-muted: #475d64;
+  --border: #c5d2d5;
+  --border-strong: #72858a;
+  --ff-primary: #08663f;
+  --ff-primary-dark: #054c32;
+  --ff-primary-bright: #086270;
+  --ff-primary-soft: #e1f5ea;
+  --ff-mint: var(--ff-primary);
+  --ff-blue: #214faa;
+  --ff-orange: #903900;
+  --ff-purple: #6636ad;
+  --ff-red: #a41e2c;
+  --ff-action-primary: #087047;
+  --ff-action-primary-hover: #055536;
+  --ff-action-danger: var(--ff-red);
+  --ff-expense-highlight: var(--ff-red);
+  --ff-focus: #006476;
+  --ff-danger-soft: #ffeaec;
+  --ff-elevation: 0 3px 6px rgb(18 48 52 / 5%), 0 12px 30px -14px rgb(18 48 52 / 18%);
 }
 
 html.dark {
@@ -62,6 +92,7 @@ html.dark {
   --color-primary-dark: var(--ff-primary-dark);
   --color-primary-soft: var(--ff-primary-soft);
   --color-mint: var(--ff-mint);
+  --color-mint-on-dark: var(--ff-mint-on-dark);
   --color-blue: var(--ff-blue);
   --color-orange: var(--ff-orange);
   --color-red: var(--ff-red);
@@ -1070,3 +1101,42 @@ details[open] > summary {
 .ff-space-switcher__button:disabled { opacity: .6; }
 .ff-space-switcher--compact { margin: 0; min-width: 9.5rem; max-width: 12rem; }
 .ff-space-switcher--compact .ff-space-switcher__button { padding-block: .45rem; font-size: .8rem; }
+
+html:not(.dark) .ff-card {
+  background: var(--surface);
+  box-shadow: var(--ff-elevation);
+}
+
+html:not(.dark) :is(.ff-sidebar-link, .ff-mobile-menu__link, .ff-mobile-nav__item)[data-active="true"] {
+  background: var(--ff-primary-soft);
+  border-color: var(--ff-primary);
+  color: var(--ff-primary-dark);
+}
+
+html:not(.dark) .ff-sidebar-link[data-active="true"]::before {
+  background: var(--ff-primary);
+}
+
+html:not(.dark) :is(input, textarea, select):not(:disabled) {
+  border-color: var(--border-strong);
+  accent-color: var(--ff-primary);
+}
+
+html:not(.dark) :is(input, textarea)::placeholder {
+  color: var(--foreground-muted);
+  opacity: 1;
+}
+
+html:not(.dark) :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--ff-red);
+}
+
+html:not(.dark) :is(input, textarea, select, a, button, summary, .ff-focus):focus-visible {
+  outline: 3px solid var(--ff-focus);
+  outline-offset: 3px;
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb,
+html:not(.dark)::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+}

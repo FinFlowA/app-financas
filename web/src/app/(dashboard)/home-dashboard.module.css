@@ -834,3 +834,54 @@
   .heroWaveSecondary,
   .heroWaveLine { will-change: auto; }
 }
+
+:global(html:not(.dark)) .hero {
+  background: linear-gradient(110deg, var(--surface), var(--ff-primary-soft));
+  border-color: color-mix(in srgb, var(--ff-primary) 40%, var(--surface));
+  box-shadow: var(--ff-elevation);
+}
+
+:global(html:not(.dark)) .heroWaves {
+  opacity: .46;
+  mask-image: linear-gradient(to right, transparent, #000 85%);
+}
+
+:global(html:not(.dark)) .heroWavePrimary stop:first-child { stop-color: var(--ff-primary); }
+:global(html:not(.dark)) .negativeChip {
+  color: var(--ff-red);
+  background: var(--ff-danger-soft);
+  border-color: currentColor;
+}
+
+:global(html:not(.dark)) .positiveChip {
+  color: var(--ff-primary-dark);
+  background: var(--ff-primary-soft);
+  border-color: currentColor;
+}
+
+:global(html:not(.dark)) .actionLink > span {
+  background: var(--ff-action-primary);
+  color: var(--ff-on-action);
+  border-color: var(--ff-primary-dark);
+  box-shadow: 0 4px 10px rgb(5 76 50 / 18%);
+}
+
+:global(html:not(.dark)) .actionLink:is(:hover, [aria-expanded="true"]) > span {
+  background: var(--ff-action-primary-hover);
+}
+
+:global(html:not(.dark)) .accountCard {
+  background: var(--surface);
+  border-color: var(--border);
+  border-top: 3px solid color-mix(in srgb, var(--account-color) 75%, var(--foreground));
+  box-shadow: var(--ff-elevation);
+}
+
+:global(html:not(.dark)) .accountCard:hover { border-color: var(--ff-primary); }
+:global(html:not(.dark)) .accountIcon { color: color-mix(in srgb, var(--account-color) 35%, var(--foreground)); }
+:global(html:not(.dark)) .upcomingIcon { color: color-mix(in srgb, var(--item-color) 30%, var(--foreground)); }
+:global(html:not(.dark)) .flowIncome { background: var(--ff-primary); }
+:global(html:not(.dark)) .flowExpense { background: var(--ff-red); }
+:global(html:not(.dark)) .insightTitle > div > span,
+:global(html:not(.dark)) .insightTitle > small,
+:global(html:not(.dark)) .insightCard > a { color: var(--ff-purple); }

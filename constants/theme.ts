@@ -4,17 +4,19 @@
  */
 
 import { Platform } from 'react-native';
+import { finFlowTheme } from './finflow-design';
 
-const tintColorLight = '#0a7ea4';
+const light = finFlowTheme(false);
+const tintColorLight = light.primary;
 const tintColorDark = '#fff';
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: light.text,
+    background: light.surface,
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: light.textMuted,
+    tabIconDefault: light.textMuted,
     tabIconSelected: tintColorLight,
   },
   dark: {

@@ -1,3 +1,4 @@
+import { finFlowTheme } from "../constants/finflow-design";
 import { MaterialIcons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
@@ -110,6 +111,8 @@ export default function FinFlowOnboarding({
     if (visible) setStepIndex(0);
   }, [visible]);
 
+  const tema = finFlowTheme(isDark);
+  const destaque = isDark ? "#159C7C" : tema.primary;
   const colors = isDark
     ? {
         surface: "#101D21",
@@ -125,7 +128,7 @@ export default function FinFlowOnboarding({
         surfaceSoft: "#EDF8F4",
         border: "#D1E8E1",
         text: "#112723",
-        muted: "#60736F",
+        muted: tema.textMuted,
         hint: "#385B54",
         overlay: "rgba(8, 24, 22, 0.62)",
       };
@@ -151,7 +154,7 @@ export default function FinFlowOnboarding({
               style={[styles.stepBadge, { backgroundColor: colors.surfaceSoft }]}
               accessibilityLabel={`Etapa ${stepIndex + 1} de ${STEPS.length}`}
             >
-              <Text style={[styles.stepBadgeText, { color: "#159C7C" }]}>
+              <Text style={[styles.stepBadgeText, { color: destaque }]}>
                 {stepIndex + 1} de {STEPS.length}
               </Text>
             </View>
@@ -201,7 +204,7 @@ export default function FinFlowOnboarding({
                 { backgroundColor: colors.surfaceSoft, borderColor: colors.border },
               ]}
             >
-              <MaterialIcons name="tips-and-updates" size={20} color="#159C7C" />
+              <MaterialIcons name="tips-and-updates" size={20} color={destaque} />
               <Text style={[styles.hintText, { color: colors.hint }]}>{step.hint}</Text>
             </View>
 
@@ -212,7 +215,7 @@ export default function FinFlowOnboarding({
                   style={[
                     styles.dot,
                     index === stepIndex
-                      ? styles.dotActive
+                      ? [styles.dotActive, { backgroundColor: destaque }]
                       : { backgroundColor: isDark ? "#365057" : "#C7DAD5" },
                   ]}
                 />
@@ -233,7 +236,7 @@ export default function FinFlowOnboarding({
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
-              style={[styles.primaryButton, stepIndex === 0 && styles.primaryButtonFull]}
+              style={[styles.primaryButton, { backgroundColor: destaque }, stepIndex === 0 && styles.primaryButtonFull]}
               onPress={() => {
                 if (lastStep) {
                   void onFinish();

@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 
-import { FinFlowColors, finFlowTheme } from "../constants/finflow-design";
+import { finFlowTheme } from "../constants/finflow-design";
 import { formatarTelefoneBrasil, telefoneBrasilE164, telefoneMascarado } from "../lib/phone";
 import { supabase } from "../lib/supabase";
 
@@ -228,7 +228,7 @@ export default function PhoneVerificationFlow({
             </View>
           </View>
 
-          <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+          <View style={[styles.inputShell, { backgroundColor: theme.surfaceMuted, borderColor: theme.fieldBorder }]}>
             <Text style={[styles.countryCode, { color: theme.textMuted }]}>+55</Text>
             <View style={[styles.countryDivider, { backgroundColor: theme.border }]} />
             <TextInput
@@ -280,7 +280,7 @@ export default function PhoneVerificationFlow({
               {
                 color: theme.text,
                 backgroundColor: theme.surfaceMuted,
-                borderColor: error ? FinFlowColors.red : theme.border,
+                borderColor: error ? theme.error : theme.fieldBorder,
               },
             ]}
             placeholder="000000"
@@ -340,9 +340,9 @@ export default function PhoneVerificationFlow({
       ) : null}
 
       {error ? (
-        <View style={[styles.errorBox, { backgroundColor: `${FinFlowColors.red}12` }]}>
-          <MaterialIcons name="error-outline" size={18} color={FinFlowColors.red} />
-          <Text style={[styles.errorText, { color: FinFlowColors.red }]}>{error}</Text>
+        <View style={[styles.errorBox, { backgroundColor: `${theme.error}12` }]}>
+          <MaterialIcons name="error-outline" size={18} color={theme.error} />
+          <Text style={[styles.errorText, { color: theme.error }]}>{error}</Text>
         </View>
       ) : null}
 

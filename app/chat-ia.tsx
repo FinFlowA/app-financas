@@ -508,8 +508,8 @@ export default function ChatIAScreen() {
   const [contatoVisivel, setContatoVisivel] = useState(false);
   const statusFinn = !hasAccess ? "indisponível no seu plano" : loading ? "digitando…" : "online";
   const corCota = cotaConsultas?.nivel === "critica"
-    ? FinFlowColors.red
-    : cotaConsultas?.nivel === "atencao" ? "#E9A15B" : theme.primary;
+    ? theme.error
+    : cotaConsultas?.nivel === "atencao" ? theme.overdue : theme.primary;
 
   // As mesmas sugestões do site, com uma linha dizendo o que cada uma faz.
   const suggestions = useMemo(() => [
@@ -530,7 +530,7 @@ export default function ChatIAScreen() {
   const primeiroNome = String(nomeSaudacao).trim().split(/\s+/)[0] ?? "";
   const { height: alturaTela } = useWindowDimensions();
   const apresentacaoCompacta = alturaTela < 720;
-  const corFinnTexto = isDark ? "#8FC3FF" : "#2F6FD6";
+  const corFinnTexto = isDark ? "#8FC3FF" : theme.info;
   const corFinnBrilho = isDark ? "rgba(90, 168, 255, 0.24)" : "rgba(75, 157, 255, 0.2)";
 
   // O Finn flutua devagar na apresentação; parado com "reduzir movimento".
@@ -1087,7 +1087,7 @@ export default function ChatIAScreen() {
                 </View>
               ))}
               <View style={[styles.confirmationNotice, { backgroundColor: isDark ? "#302B1E" : "#FFF7DE" }]}>
-                <MaterialIcons name="lock-outline" size={16} color={isDark ? "#F6D58A" : "#B7791F"} />
+                <MaterialIcons name="lock-outline" size={16} color={isDark ? "#F6D58A" : theme.warning} />
                 <Text style={[styles.confirmationNoticeText, { color: isDark ? "#F6D58A" : "#8A5A08" }]}>A ação só será executada pelo botão Confirmar abaixo.</Text>
               </View>
               <View style={styles.proposalActions}>
@@ -1228,7 +1228,7 @@ export default function ChatIAScreen() {
             accessibilityViewIsModal
           >
             <View style={[styles.clearModalIcon, { backgroundColor: isDark ? "#3B2525" : "#FDE9E7" }]}>
-              <MaterialIcons name="delete-outline" size={28} color={FinFlowColors.red} />
+              <MaterialIcons name="delete-outline" size={28} color={theme.error} />
             </View>
             <Text style={[styles.clearModalTitle, { color: theme.text }]}>Limpar conversa?</Text>
             <Text style={[styles.clearModalText, { color: theme.textMuted }]}>O histórico deste chat será apagado do servidor. Seus dados financeiros não serão alterados.</Text>
@@ -1242,8 +1242,8 @@ export default function ChatIAScreen() {
 
             {clearError && (
               <View style={[styles.clearErrorBox, { backgroundColor: isDark ? "#3B2525" : "#FDE9E7" }]}>
-                <MaterialIcons name="error-outline" size={18} color={FinFlowColors.red} />
-                <Text style={styles.clearErrorText}>{clearError}</Text>
+                <MaterialIcons name="error-outline" size={18} color={theme.error} />
+                <Text style={[styles.clearErrorText, { color: theme.error }]}>{clearError}</Text>
               </View>
             )}
 
@@ -1257,7 +1257,7 @@ export default function ChatIAScreen() {
                 <Text style={[styles.clearModalCancelText, { color: theme.text }]}>Manter</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.clearModalConfirm, { backgroundColor: FinFlowColors.red }, clearing && styles.disabled]}
+                style={[styles.clearModalConfirm, { backgroundColor: theme.error }, clearing && styles.disabled]}
                 onPress={() => void clearConversation()}
                 disabled={clearing || loading}
                 accessibilityLabel="Confirmar limpeza da conversa"

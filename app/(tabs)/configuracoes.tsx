@@ -319,7 +319,7 @@ export default function ConfiguracoesScreen() {
       titulo: "Remover item com falha?",
       mensagem: "Esta ação local será descartada e não chegará ao servidor. Somente este item será removido; as demais pendências continuarão protegidas.",
       labelConfirm: "Remover este item",
-      cor: "#E76F51",
+      cor: novoTema.danger,
       onConfirm: () => void removerItemOfflineFalho(item.id),
     });
   };
@@ -384,7 +384,7 @@ export default function ConfiguracoesScreen() {
         setModalInfo({
           titulo: "E-mail sem cadastro",
           mensagem: `Não encontramos uma conta FinFlow vinculada a ${emailNormalizado}. Peça para essa pessoa criar uma conta antes de enviar o convite.`,
-          cor: "#E76F51",
+          cor: novoTema.danger,
         });
         return;
       }
@@ -409,7 +409,7 @@ export default function ConfiguracoesScreen() {
       setModalInfo({
         titulo: "Parceria formada!",
         mensagem: "O vínculo foi confirmado. Agora vocês podem usar os recursos compartilhados do FinFlow.",
-        cor: "#2A9D8F",
+        cor: novoTema.success,
       });
       carregarParceria();
     }
@@ -436,7 +436,7 @@ export default function ConfiguracoesScreen() {
       labelConfirm: acao === "recusar_convite"
         ? "Sim, recusar"
         : acao === "cancelar_convite" ? "Sim, cancelar" : "Sim, desvincular",
-      cor: "#E76F51",
+      cor: novoTema.danger,
       onConfirm: async () => {
         setModalConfirmarAcao(null);
         setLoadingParceria(true);
@@ -447,7 +447,7 @@ export default function ConfiguracoesScreen() {
             setModalInfo({
               titulo: "Não foi possível desfazer",
               mensagem: "Nenhuma alteração foi concluída. Tente novamente.",
-              cor: "#E76F51",
+              cor: novoTema.danger,
             });
           }
         } else {
@@ -457,7 +457,7 @@ export default function ConfiguracoesScreen() {
             setModalInfo({
               titulo: "Não foi possível concluir",
               mensagem: "O convite continua ativo. Confira sua conexão e tente novamente.",
-              cor: "#E76F51",
+              cor: novoTema.danger,
             });
           } else {
             setParceria(null);
@@ -465,7 +465,7 @@ export default function ConfiguracoesScreen() {
               setModalInfo({
                 titulo: "Convite recusado",
                 mensagem: "O convite de parceria foi recusado com sucesso.",
-                cor: "#E76F51",
+                cor: novoTema.danger,
               });
             }
           }
@@ -492,7 +492,7 @@ export default function ConfiguracoesScreen() {
       titulo: "Sair da Conta",
       mensagem: "Tem certeza que deseja sair?",
       labelConfirm: "Sair",
-      cor: "#E76F51",
+      cor: novoTema.danger,
       onConfirm: async () => {
         setModalConfirmarAcao(null);
         await removerDispositivoPush();
@@ -521,7 +521,7 @@ export default function ConfiguracoesScreen() {
       aviso: "Esta ação é irreversível!",
       mensagem: "Todos os seus dados serão permanentemente apagados.\n\nTem certeza absoluta?",
       labelConfirm: "Sim, apagar tudo",
-      cor: "#FF4444",
+      cor: novoTema.destructive,
       onConfirm: async () => {
         setModalConfirmarAcao(null);
         // Tenta autenticar via biometria antes de excluir
@@ -534,7 +534,7 @@ export default function ConfiguracoesScreen() {
             setModalInfo({
               titulo: "Exclusão cancelada",
               mensagem: "Sua conta e seus dados continuam seguros. Para excluir a conta, é necessário confirmar sua identidade.",
-              cor: "#2A9D8F",
+              cor: novoTema.success,
             });
             return;
           }
@@ -555,7 +555,7 @@ export default function ConfiguracoesScreen() {
       setModalInfo({
         titulo: "Sessão inválida",
         mensagem: "Entre novamente antes de solicitar a exclusão da conta. Nenhum dado foi removido.",
-        cor: "#FF4444",
+        cor: novoTema.destructive,
       });
       return;
     }
@@ -610,7 +610,7 @@ export default function ConfiguracoesScreen() {
         setModalInfo({
           titulo: "Não foi possível validar",
           mensagem: "Não conseguimos verificar todas as pendências da conta. Nenhum dado foi removido.",
-          cor: "#FF4444",
+          cor: novoTema.destructive,
         });
         return;
       }
@@ -618,7 +618,7 @@ export default function ConfiguracoesScreen() {
         setModalInfo({
           titulo: "Parceria pendente",
           mensagem: "Encerre a parceria ou o convite pendente antes de excluir sua conta.",
-          cor: "#E76F51",
+          cor: novoTema.danger,
         });
         return;
       }
@@ -626,7 +626,7 @@ export default function ConfiguracoesScreen() {
         setModalInfo({
           titulo: "Separação pendente",
           mensagem: "Conclua as decisões da separação que aparecem no app antes de excluir sua conta.",
-          cor: "#E76F51",
+          cor: novoTema.danger,
         });
         return;
       }
@@ -634,7 +634,7 @@ export default function ConfiguracoesScreen() {
         setModalInfo({
           titulo: "Assinatura ativa",
           mensagem: "Cancele a assinatura e aguarde a confirmação de que não existe pagamento pendente antes de excluir sua conta.",
-          cor: "#E76F51",
+          cor: novoTema.danger,
         });
         return;
       }
@@ -644,7 +644,7 @@ export default function ConfiguracoesScreen() {
       // não confiamos apenas na verificação que acabamos de fazer no cliente.
       const { error: erroDeletar } = await supabase.rpc("delete_user");
       if (erroDeletar) {
-        setModalInfo({ titulo: "Não foi possível excluir", mensagem: mensagemSeguraErroExclusao(erroDeletar), cor: "#FF4444" });
+        setModalInfo({ titulo: "Não foi possível excluir", mensagem: mensagemSeguraErroExclusao(erroDeletar), cor: novoTema.destructive });
         return;
       }
 
@@ -654,13 +654,13 @@ export default function ConfiguracoesScreen() {
         limparFilaFinanceiraDoUsuario(meuId),
       ]);
       await supabase.auth.signOut();
-      setModalInfo({ titulo: "Conta apagada", mensagem: "Sua conta e todos os dados foram removidos com sucesso.", cor: "#2A9D8F" });
+      setModalInfo({ titulo: "Conta apagada", mensagem: "Sua conta e todos os dados foram removidos com sucesso.", cor: novoTema.success });
     } catch (error) {
       if (__DEV__) console.error("Falha de rede ao excluir a conta", error);
       setModalInfo({
         titulo: "Não foi possível excluir",
         mensagem: "A conexão foi interrompida. Confira se a conta ainda aparece antes de tentar novamente.",
-        cor: "#FF4444",
+        cor: novoTema.destructive,
       });
     } finally {
       // Se o código não foi confirmado, o _layout reavalia e abre a verificação.
@@ -846,8 +846,8 @@ export default function ConfiguracoesScreen() {
                   carregarResumoFilaOffline(),
                 ]).finally(() => setAtualizandoTela(false));
               }}
-              tintColor="#2A9D8F"
-              colors={["#2A9D8F"]}
+              tintColor={novoTema.success}
+              colors={[novoTema.success]}
               progressViewOffset={FinFlowTabHeader.expandedHeight}
             />
           )}
@@ -872,15 +872,15 @@ export default function ConfiguracoesScreen() {
             }}
             activeOpacity={0.8}
           >
-            <View style={styles.perfilAvatar}>
+            <View style={[styles.perfilAvatar, { backgroundColor: novoTema.success }]}>
               {fotoGoogle ? <Image source={{ uri: fotoGoogle }} style={styles.profileAvatarImage} /> : <Text style={styles.perfilAvatarLetra}>{nomeUsuario.charAt(0).toUpperCase()}</Text>}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.perfilNome, { color: Cores.texto }]}>{nomeUsuario}</Text>
               <Text style={[styles.perfilEmail, { color: Cores.secundario }]}>{meuEmail}</Text>
               <View style={styles.perfilPlanBadge}>
-                <MaterialIcons name="workspace-premium" size={11} color="#E9C46A" />
-                <Text style={styles.perfilPlanText}>Plano {plano === "free" ? "Free" : plano === "smart" ? "Smart" : "Premium"}</Text>
+                <MaterialIcons name="workspace-premium" size={11} color={isDark ? "#E9C46A" : novoTema.warning} />
+                <Text style={[styles.perfilPlanText, !isDark && { color: novoTema.warning }]}>Plano {plano === "free" ? "Free" : plano === "smart" ? "Smart" : "Premium"}</Text>
               </View>
             </View>
             <View style={[styles.editProfileButton, { borderColor: Cores.borda }]}>
@@ -898,7 +898,7 @@ export default function ConfiguracoesScreen() {
               activeOpacity={0.75}
             >
               <View style={styles.configLeft}>
-                <MaterialIcons name="manage-accounts" size={24} color="#2A9D8F" />
+                <MaterialIcons name="manage-accounts" size={24} color={novoTema.success} />
                 <View>
                   <Text style={[styles.configText, { color: Cores.texto }]}>Dados de acesso</Text>
                   <Text style={[styles.configSubtext, { color: Cores.secundario }]}>E-mail, telefone opcional e senha</Text>
@@ -912,7 +912,7 @@ export default function ConfiguracoesScreen() {
               activeOpacity={0.75}
             >
               <View style={styles.configLeft}>
-                <MaterialIcons name="link" size={24} color="#2A9D8F" />
+                <MaterialIcons name="link" size={24} color={novoTema.success} />
                 <View>
                   <Text style={[styles.configText, { color: Cores.texto }]}>Conectar o Muse</Text>
                   <Text style={[styles.configSubtext, { color: Cores.secundario }]}>Assistente que consulta e lança por você</Text>
@@ -922,24 +922,24 @@ export default function ConfiguracoesScreen() {
             </TouchableOpacity>
             <View style={[styles.configRow, { borderBottomWidth: 1, borderBottomColor: Cores.borda }]}>
               <View style={styles.configLeft}>
-                <MaterialIcons name={isDark ? "dark-mode" : "light-mode"} size={24} color={isDark ? "#E9C46A" : "#F4A261"} />
+                <MaterialIcons name={isDark ? "dark-mode" : "light-mode"} size={24} color={isDark ? "#E9C46A" : novoTema.warning} />
                 <Text style={[styles.configText, { color: Cores.texto }]}>Modo Escuro</Text>
               </View>
-              <Switch value={isDark} onValueChange={toggleTheme} trackColor={{ false: "#767577", true: "#2A9D8F" }} />
+              <Switch value={isDark} onValueChange={toggleTheme} trackColor={{ false: "#767577", true: novoTema.success }} />
             </View>
             <View style={[styles.configRow, { borderBottomWidth: 1, borderBottomColor: Cores.borda }]}>
               <View style={styles.configLeft}>
-                <MaterialIcons name={isBiometricEnabled ? "lock" : "lock-open"} size={24} color={isBiometricEnabled ? "#457B9D" : "#999"} />
+                <MaterialIcons name={isBiometricEnabled ? "lock" : "lock-open"} size={24} color={isBiometricEnabled ? novoTema.info : (isDark ? "#999" : novoTema.textMuted)} />
                 <View>
                   <Text style={[styles.configText, { color: Cores.texto }]}>Bloqueio do app</Text>
                   <Text style={[styles.configSubtext, { color: Cores.secundario }]}>Biometria ao abrir o FinFlow</Text>
                 </View>
               </View>
-              <Switch value={isBiometricEnabled} onValueChange={handleBiometricToggle} trackColor={{ false: "#767577", true: "#457B9D" }} />
+              <Switch value={isBiometricEnabled} onValueChange={handleBiometricToggle} trackColor={{ false: "#767577", true: novoTema.info }} />
             </View>
             <TouchableOpacity style={styles.configRow} onPress={() => void abrirPreferenciasNotificacoes()} activeOpacity={0.75}>
               <View style={styles.configLeft}>
-                <MaterialIcons name={notificacoesAtivas ? "notifications-active" : "notifications-off"} size={24} color={notificacoesAtivas ? "#2A9D8F" : "#999"} />
+                <MaterialIcons name={notificacoesAtivas ? "notifications-active" : "notifications-off"} size={24} color={notificacoesAtivas ? novoTema.success : (isDark ? "#999" : novoTema.textMuted)} />
                 <View>
                   <Text style={[styles.configText, { color: Cores.texto }]}>Notificações</Text>
                   <Text style={[styles.configSubtext, { color: Cores.secundario }]}>{notificacoesAtivas ? "Escolha quais deseja receber" : "Desativadas · toque para configurar"}</Text>
@@ -960,7 +960,7 @@ export default function ConfiguracoesScreen() {
             >
               <View style={[styles.configLeft, { flex: 1, minWidth: 0 }]}>
                 <View style={[styles.offlineSettingsIcon, { backgroundColor: novoTema.primarySoft }]}>
-                  <MaterialIcons name="cloud-sync" size={22} color="#2A9D8F" />
+                  <MaterialIcons name="cloud-sync" size={22} color={novoTema.success} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.configText, styles.offlineSettingsText, { color: Cores.texto }]}>Dados aguardando sincronização</Text>
@@ -974,7 +974,7 @@ export default function ConfiguracoesScreen() {
                 </View>
               </View>
               {loadingFilaOffline
-                ? <ActivityIndicator size="small" color="#2A9D8F" />
+                ? <ActivityIndicator size="small" color={novoTema.success} />
                 : <MaterialIcons name="chevron-right" size={22} color={Cores.secundario} />}
             </TouchableOpacity>
           </View>
@@ -997,7 +997,7 @@ export default function ConfiguracoesScreen() {
           <Text style={[styles.sectionTitle, { color: Cores.secundario, marginTop: 25 }]}>CONTA CONJUNTA</Text>
           <View style={[styles.configGroup, { backgroundColor: Cores.card, borderColor: Cores.borda, padding: 18 }]}>
             {loadingParceria ? (
-              <ActivityIndicator size="small" color="#2A9D8F" style={{ padding: 20 }} />
+              <ActivityIndicator size="small" color={novoTema.success} style={{ padding: 20 }} />
             ) : !parceria ? (
               <>
                 <View style={styles.parceriaHeader}>
@@ -1042,7 +1042,7 @@ export default function ConfiguracoesScreen() {
                   />
                 </View>
                 <TouchableOpacity
-                  style={[styles.actionBtn, styles.parceriaBtn, loadingParceria && { opacity: 0.6 }]}
+                  style={[styles.actionBtn, { backgroundColor: novoTema.success }, styles.parceriaBtn, loadingParceria && { opacity: 0.6 }]}
                   onPress={enviarConvite}
                   disabled={loadingParceria}
                   activeOpacity={0.85}
@@ -1060,17 +1060,17 @@ export default function ConfiguracoesScreen() {
               parceria.solicitante_id === meuId ? (
                 <View style={styles.centerBox}>
                   <View style={[styles.parceriaIconLarge, { backgroundColor: "rgba(244,162,97,0.16)" }]}>
-                    <MaterialIcons name="hourglass-top" size={30} color="#F4A261" />
+                    <MaterialIcons name="hourglass-top" size={30} color={novoTema.warning} />
                   </View>
                   <Text style={[styles.parceriaTitle, { color: Cores.texto, marginTop: 12 }]}>Convite enviado</Text>
                   <Text style={[styles.parceriaSubtitle, { color: Cores.secundario, textAlign: "center" }]}>Aguardando aceitação de</Text>
-                  <View style={[styles.parceriaEmailPill, { backgroundColor: Cores.input, borderColor: Cores.borda }]}>
+                  <View style={[styles.parceriaEmailPill, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}>
                     <MaterialIcons name="mail-outline" size={16} color={Cores.secundario} />
                     <Text style={[styles.parceriaEmailText, { color: Cores.texto }]} numberOfLines={1}>{parceria.convidado_email}</Text>
                   </View>
-                  <TouchableOpacity style={[styles.actionBtn, styles.parceriaBtn, styles.parceriaBtnOutline, { borderColor: "#E76F51" }]} onPress={() => deletarParceria("Deseja cancelar este convite?", "cancelar_convite")}>
-                    <MaterialIcons name="close" size={18} color="#E76F51" />
-                    <Text style={[styles.actionBtnText, { color: "#E76F51" }]}>Cancelar convite</Text>
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: novoTema.success }, styles.parceriaBtn, styles.parceriaBtnOutline, { borderColor: novoTema.danger }]} onPress={() => deletarParceria("Deseja cancelar este convite?", "cancelar_convite")}>
+                    <MaterialIcons name="close" size={18} color={novoTema.danger} />
+                    <Text style={[styles.actionBtnText, { color: novoTema.danger }]}>Cancelar convite</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -1081,10 +1081,10 @@ export default function ConfiguracoesScreen() {
                   <Text style={[styles.parceriaTitle, { color: Cores.texto, marginTop: 12 }]}>Você recebeu um convite</Text>
                   <Text style={[styles.parceriaSubtitle, { color: Cores.secundario, textAlign: "center", marginBottom: 16 }]}>Aceite para vincular as contas e compartilhar despesas.</Text>
                   <View style={styles.rowBtns}>
-                    <TouchableOpacity style={[styles.actionBtn, styles.parceriaBtn, styles.parceriaBtnOutline, { flex: 1, borderColor: "#E76F51", marginRight: 10, marginTop: 0 }]} onPress={() => deletarParceria("Deseja recusar o convite?", "recusar_convite")}>
-                      <Text style={[styles.actionBtnText, { color: "#E76F51" }]}>Recusar</Text>
+                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: novoTema.success }, styles.parceriaBtn, styles.parceriaBtnOutline, { flex: 1, borderColor: novoTema.danger, marginRight: 10, marginTop: 0 }]} onPress={() => deletarParceria("Deseja recusar o convite?", "recusar_convite")}>
+                      <Text style={[styles.actionBtnText, { color: novoTema.danger }]}>Recusar</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[styles.actionBtn, styles.parceriaBtn, { flex: 1 }]} onPress={aceitarConvite}>
+                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: novoTema.success }, styles.parceriaBtn, { flex: 1 }]} onPress={aceitarConvite}>
                       <MaterialIcons name="check" size={18} color="#FFF" />
                       <Text style={styles.actionBtnText}>Aceitar</Text>
                     </TouchableOpacity>
@@ -1094,15 +1094,15 @@ export default function ConfiguracoesScreen() {
             ) : (
               <View style={styles.centerBox}>
                 <View style={[styles.parceriaIconLarge, { backgroundColor: "rgba(231,111,81,0.14)" }]}>
-                  <MaterialIcons name="favorite" size={30} color="#E76F51" />
+                  <MaterialIcons name="favorite" size={30} color={novoTema.danger} />
                 </View>
                 <Text style={[styles.parceriaTitle, { color: Cores.texto, marginTop: 12 }]}>Contas vinculadas</Text>
                 <Text style={[styles.parceriaSubtitle, { color: Cores.secundario, textAlign: "center" }]}>
                   {"Agora você verá a opção “Compartilhar” ao criar uma conta nova."}
                 </Text>
-                <TouchableOpacity style={[styles.actionBtn, styles.parceriaBtn, styles.parceriaBtnOutline, { borderColor: "#E76F51" }]} onPress={() => deletarParceria("Tem certeza que deseja desfazer o vínculo com seu parceiro(a)?", "desfazer_vinculo")}>
-                  <MaterialIcons name="link-off" size={18} color="#E76F51" />
-                  <Text style={[styles.actionBtnText, { color: "#E76F51" }]}>Desfazer vínculo</Text>
+                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: novoTema.success }, styles.parceriaBtn, styles.parceriaBtnOutline, { borderColor: novoTema.danger }]} onPress={() => deletarParceria("Tem certeza que deseja desfazer o vínculo com seu parceiro(a)?", "desfazer_vinculo")}>
+                  <MaterialIcons name="link-off" size={18} color={novoTema.danger} />
+                  <Text style={[styles.actionBtnText, { color: novoTema.danger }]}>Desfazer vínculo</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1122,7 +1122,7 @@ export default function ConfiguracoesScreen() {
                 <MaterialIcons
                   name="workspace-premium"
                   size={22}
-                  color={plano === "premium" ? "#F4A261" : plano === "smart" ? "#2A9D8F" : "#999"}
+                  color={plano === "premium" ? novoTema.warning : plano === "smart" ? novoTema.success : (isDark ? "#999" : novoTema.textMuted)}
                 />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -1145,7 +1145,7 @@ export default function ConfiguracoesScreen() {
               onPress={() => WebBrowser.openBrowserAsync(URL_PRIVACIDADE)}
             >
               <View style={styles.configLeft}>
-                <MaterialIcons name="privacy-tip" size={22} color="#457B9D" />
+                <MaterialIcons name="privacy-tip" size={22} color={novoTema.info} />
                 <Text style={[styles.configText, { color: Cores.texto }]}>Política de Privacidade</Text>
               </View>
               <MaterialIcons name="open-in-new" size={18} color={Cores.secundario} />
@@ -1155,7 +1155,7 @@ export default function ConfiguracoesScreen() {
               onPress={() => WebBrowser.openBrowserAsync(URL_TERMOS)}
             >
               <View style={styles.configLeft}>
-                <MaterialIcons name="description" size={22} color="#457B9D" />
+                <MaterialIcons name="description" size={22} color={novoTema.info} />
                 <Text style={[styles.configText, { color: Cores.texto }]}>Termos de Uso</Text>
               </View>
               <MaterialIcons name="open-in-new" size={18} color={Cores.secundario} />
@@ -1169,14 +1169,14 @@ export default function ConfiguracoesScreen() {
 
           {/* SAIR */}
           <TouchableOpacity style={[styles.logoutButton, { borderColor: Cores.borda, marginTop: 20 }]} onPress={handleLogout}>
-            <MaterialIcons name="logout" size={24} color="#E76F51" />
-            <Text style={styles.logoutText}>Sair da Conta</Text>
+            <MaterialIcons name="logout" size={24} color={novoTema.danger} />
+            <Text style={[styles.logoutText, !isDark && { color: novoTema.danger }]}>Sair da Conta</Text>
           </TouchableOpacity>
 
           {/* APAGAR CONTA */}
           <TouchableOpacity style={styles.apagarContaBtn} onPress={confirmarApagarConta}>
-            <MaterialIcons name="delete-forever" size={20} color="#FF4444" />
-            <Text style={styles.apagarContaText}>Apagar Minha Conta</Text>
+            <MaterialIcons name="delete-forever" size={20} color={novoTema.destructive} />
+            <Text style={[styles.apagarContaText, !isDark && { color: novoTema.danger }]}>Apagar Minha Conta</Text>
           </TouchableOpacity>
 
           <Text style={[styles.apagarContaAviso, { color: Cores.secundario }]}>
@@ -1193,7 +1193,7 @@ export default function ConfiguracoesScreen() {
           <View style={[styles.offlineQueueModal, { backgroundColor: Cores.card, borderColor: Cores.borda }]}>
             <View style={styles.notificationPreferencesHeader}>
               <View style={[styles.notificationPreferencesIcon, { backgroundColor: novoTema.primarySoft }]}>
-                <MaterialIcons name="cloud-sync" size={24} color="#2A9D8F" />
+                <MaterialIcons name="cloud-sync" size={24} color={novoTema.success} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.notificationPreferencesTitle, { color: Cores.texto }]}>Sincronização offline</Text>
@@ -1210,41 +1210,41 @@ export default function ConfiguracoesScreen() {
             </View>
 
             <View style={styles.offlineQueueMetrics}>
-              <View style={[styles.offlineQueueMetric, { backgroundColor: Cores.input, borderColor: Cores.borda }]}>
+              <View style={[styles.offlineQueueMetric, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}>
                 <View style={[styles.offlineQueueMetricIcon, { backgroundColor: "rgba(69,123,157,0.14)" }]}>
-                  <MaterialIcons name="schedule" size={19} color="#457B9D" />
+                  <MaterialIcons name="schedule" size={19} color={novoTema.info} />
                 </View>
                 <Text style={[styles.offlineQueueMetricValue, { color: Cores.texto }]}>{resumoFilaOffline.queued}</Text>
                 <Text style={[styles.offlineQueueMetricLabel, { color: Cores.secundario }]}>Aguardando</Text>
               </View>
-              <View style={[styles.offlineQueueMetric, { backgroundColor: Cores.input, borderColor: Cores.borda }]}>
+              <View style={[styles.offlineQueueMetric, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}>
                 <View style={[styles.offlineQueueMetricIcon, { backgroundColor: "rgba(231,111,81,0.14)" }]}>
-                  <MaterialIcons name="error-outline" size={19} color="#E76F51" />
+                  <MaterialIcons name="error-outline" size={19} color={novoTema.danger} />
                 </View>
                 <Text style={[styles.offlineQueueMetricValue, { color: Cores.texto }]}>{resumoFilaOffline.failed}</Text>
                 <Text style={[styles.offlineQueueMetricLabel, { color: Cores.secundario }]}>Com falha</Text>
               </View>
             </View>
 
-            <View style={[styles.offlineQueueNotice, { backgroundColor: Cores.input, borderColor: Cores.borda }]}>
-              <MaterialIcons name="privacy-tip" size={17} color="#2A9D8F" />
+            <View style={[styles.offlineQueueNotice, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}>
+              <MaterialIcons name="privacy-tip" size={17} color={novoTema.success} />
               <Text style={[styles.offlineQueueNoticeText, { color: Cores.secundario }]}>Valores, descrições e referências financeiras não são exibidos aqui.</Text>
             </View>
 
             {IS_LOCAL_DEMO && (
               <View style={styles.offlineQueueLocalNotice}>
-                <MaterialIcons name="memory" size={17} color="#F4A261" />
-                <Text style={styles.offlineQueueLocalNoticeText}>No modo local da web, a fila fica somente na memória desta sessão e não envia dados ao banco.</Text>
+                <MaterialIcons name="memory" size={17} color={novoTema.warning} />
+                <Text style={[styles.offlineQueueLocalNoticeText, !isDark && { color: novoTema.warning }]}>No modo local da web, a fila fica somente na memória desta sessão e não envia dados ao banco.</Text>
               </View>
             )}
 
             <ScrollView style={styles.offlineQueueList} contentContainerStyle={resumoFilaOffline.items.length === 0 ? styles.offlineQueueEmptyList : undefined} showsVerticalScrollIndicator={false}>
               {loadingFilaOffline ? (
-                <ActivityIndicator size="small" color="#2A9D8F" style={{ marginVertical: 30 }} />
+                <ActivityIndicator size="small" color={novoTema.success} style={{ marginVertical: 30 }} />
               ) : resumoFilaOffline.items.length === 0 ? (
                 <View style={styles.offlineQueueEmpty}>
                   <View style={[styles.offlineQueueEmptyIcon, { backgroundColor: novoTema.primarySoft }]}>
-                    <MaterialIcons name="cloud-done" size={28} color="#2A9D8F" />
+                    <MaterialIcons name="cloud-done" size={28} color={novoTema.success} />
                   </View>
                   <Text style={[styles.offlineQueueEmptyTitle, { color: Cores.texto }]}>Tudo sincronizado</Text>
                   <Text style={[styles.offlineQueueEmptyText, { color: Cores.secundario }]}>Nenhuma ação financeira está aguardando neste dispositivo.</Text>
@@ -1255,14 +1255,14 @@ export default function ConfiguracoesScreen() {
                 return (
                   <View key={item.id} style={[styles.offlineQueueItem, { borderBottomColor: Cores.borda }]}>
                     <View style={[styles.offlineQueueItemIcon, { backgroundColor: itemComFalha ? "rgba(231,111,81,0.14)" : "rgba(69,123,157,0.14)" }]}>
-                      <MaterialIcons name={itemComFalha ? "error-outline" : "schedule"} size={19} color={itemComFalha ? "#E76F51" : "#457B9D"} />
+                      <MaterialIcons name={itemComFalha ? "error-outline" : "schedule"} size={19} color={itemComFalha ? novoTema.danger : novoTema.info} />
                     </View>
                     <View style={styles.offlineQueueItemContent}>
                       <Text style={[styles.offlineQueueItemTitle, { color: Cores.texto }]}>{item.actionLabel}</Text>
                       <Text style={[styles.offlineQueueItemMeta, { color: Cores.secundario }]}>
                         {formatarDataItemOffline(item.createdAt)} · {item.attempts} {item.attempts === 1 ? "tentativa" : "tentativas"}
                       </Text>
-                      <Text style={[styles.offlineQueueItemStatus, { color: itemComFalha ? "#E76F51" : "#457B9D" }]}>
+                      <Text style={[styles.offlineQueueItemStatus, { color: itemComFalha ? novoTema.danger : novoTema.info }]}>
                         {itemComFalha ? item.failureMessage : "Aguardando conexão"}
                       </Text>
                     </View>
@@ -1274,8 +1274,8 @@ export default function ConfiguracoesScreen() {
                         accessibilityLabel={`Remover ${item.actionLabel.toLowerCase()} com falha`}
                       >
                         {removendoEsteItem
-                          ? <ActivityIndicator size="small" color="#E76F51" />
-                          : <MaterialIcons name="delete-outline" size={20} color="#E76F51" />}
+                          ? <ActivityIndicator size="small" color={novoTema.danger} />
+                          : <MaterialIcons name="delete-outline" size={20} color={novoTema.danger} />}
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1284,7 +1284,7 @@ export default function ConfiguracoesScreen() {
             </ScrollView>
 
             <TouchableOpacity
-              style={[styles.offlineQueueSyncButton, (IS_LOCAL_DEMO || sincronizandoFilaOffline || loadingFilaOffline || removendoItemOfflineId) && { opacity: 0.5 }]}
+              style={[styles.offlineQueueSyncButton, { backgroundColor: novoTema.success }, (IS_LOCAL_DEMO || sincronizandoFilaOffline || loadingFilaOffline || removendoItemOfflineId) && { opacity: 0.5 }]}
               onPress={() => void sincronizarFilaOfflineAgora()}
               disabled={IS_LOCAL_DEMO || sincronizandoFilaOffline || loadingFilaOffline || Boolean(removendoItemOfflineId)}
             >
@@ -1304,7 +1304,7 @@ export default function ConfiguracoesScreen() {
           <View style={[styles.notificationPreferencesModal, { backgroundColor: Cores.card, borderColor: Cores.borda }]}>
             <View style={styles.notificationPreferencesHeader}>
               <View style={[styles.notificationPreferencesIcon, { backgroundColor: novoTema.primarySoft }]}>
-                <MaterialIcons name="notifications-active" size={24} color="#2A9D8F" />
+                <MaterialIcons name="notifications-active" size={24} color={novoTema.success} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.notificationPreferencesTitle, { color: Cores.texto }]}>Notificações</Text>
@@ -1315,18 +1315,18 @@ export default function ConfiguracoesScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.notificationMasterRow, { backgroundColor: Cores.input, borderColor: Cores.borda }]}>
+            <View style={[styles.notificationMasterRow, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.notificationMasterTitle, { color: Cores.texto }]}>Permitir notificações</Text>
                 <Text style={[styles.notificationMasterText, { color: Cores.secundario }]}>Controle geral deste dispositivo</Text>
               </View>
-              <Switch value={notificacoesAtivas} onValueChange={(value) => void toggleNotificacoes(value)} trackColor={{ false: "#767577", true: "#2A9D8F" }} />
+              <Switch value={notificacoesAtivas} onValueChange={(value) => void toggleNotificacoes(value)} trackColor={{ false: "#767577", true: novoTema.success }} />
             </View>
 
             {!notificacoesAtivas && (
               <View style={styles.notificationDisabledNotice}>
-                <MaterialIcons name="info-outline" size={16} color="#F4A261" />
-                <Text style={styles.notificationDisabledText}>Suas escolhas serão salvas, mas os avisos só serão enviados quando a permissão geral estiver ativa.</Text>
+                <MaterialIcons name="info-outline" size={16} color={novoTema.warning} />
+                <Text style={[styles.notificationDisabledText, !isDark && { color: novoTema.warning }]}>Suas escolhas serão salvas, mas os avisos só serão enviados quando a permissão geral estiver ativa.</Text>
               </View>
             )}
 
@@ -1343,13 +1343,13 @@ export default function ConfiguracoesScreen() {
                   <Switch
                     value={preferenciasNotificacoes[opcao.key]}
                     onValueChange={(value) => setPreferenciasNotificacoes((atuais) => ({ ...atuais, [opcao.key]: value }))}
-                    trackColor={{ false: "#767577", true: "#2A9D8F" }}
+                    trackColor={{ false: "#767577", true: novoTema.success }}
                   />
                 </View>
               ))}
             </ScrollView>
 
-            <TouchableOpacity style={[styles.notificationSaveButton, loadingPreferenciasNotificacoes && { opacity: 0.6 }]} onPress={() => void confirmarPreferenciasNotificacoes()} disabled={loadingPreferenciasNotificacoes}>
+            <TouchableOpacity style={[styles.notificationSaveButton, { backgroundColor: novoTema.success }, loadingPreferenciasNotificacoes && { opacity: 0.6 }]} onPress={() => void confirmarPreferenciasNotificacoes()} disabled={loadingPreferenciasNotificacoes}>
               {loadingPreferenciasNotificacoes ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.notificationSaveText}>Salvar preferências</Text>}
             </TouchableOpacity>
           </View>
@@ -1370,9 +1370,9 @@ export default function ConfiguracoesScreen() {
             <Text style={[styles.inputLabel, { color: Cores.secundario }]}>Tipo:</Text>
             <View style={{ flexDirection: "row", gap: 8, marginBottom: 15 }}>
               {([
-                { key: "sugestao", label: "Sugestão", cor: "#2A9D8F" },
-                { key: "problema", label: "Problema", cor: "#E76F51" },
-                { key: "reclamação", label: "Reclamação", cor: "#F4A261" },
+                { key: "sugestao", label: "Sugestão", cor: novoTema.success },
+                { key: "problema", label: "Problema", cor: novoTema.danger },
+                { key: "reclamação", label: "Reclamação", cor: novoTema.warning },
               ] as const).map((op) => (
                 <TouchableOpacity
                   key={op.key}
@@ -1385,7 +1385,7 @@ export default function ConfiguracoesScreen() {
             </View>
             <Text style={[styles.inputLabel, { color: Cores.secundario }]}>Mensagem:</Text>
             <TextInput
-              style={[styles.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto, minHeight: 100, textAlignVertical: "top" }]}
+              style={[styles.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto, minHeight: 100, textAlignVertical: "top" }]}
               placeholder="Descreva sua sugestão, problema ou reclamação..."
               placeholderTextColor={Cores.secundario}
               value={mensagemFeedback}
@@ -1394,13 +1394,13 @@ export default function ConfiguracoesScreen() {
               numberOfLines={4}
             />
             {loadingFeedback ? (
-              <ActivityIndicator size="small" color="#2A9D8F" style={{ marginTop: 10 }} />
+              <ActivityIndicator size="small" color={novoTema.success} style={{ marginTop: 10 }} />
             ) : (
               <View style={styles.modalButtons}>
                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setModalFeedbackVisivel(false)}>
                   <Text style={[styles.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.modalBtn, { backgroundColor: "#2A9D8F" }]} onPress={enviarFeedback}>
+                <TouchableOpacity style={[styles.modalBtn, { backgroundColor: novoTema.success }]} onPress={enviarFeedback}>
                   <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Enviar</Text>
                 </TouchableOpacity>
               </View>
@@ -1413,11 +1413,11 @@ export default function ConfiguracoesScreen() {
       {modalInfo && (
         <FinFlowPopup animationType="fade" transparent visible onRequestClose={() => setModalInfo(null)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", alignItems: "center", padding: 24 }}>
-            <View style={{ width: "100%", backgroundColor: Cores.card, borderRadius: 16, padding: 25, borderTopWidth: 4, borderTopColor: modalInfo.cor ?? "#2A9D8F" }}>
+            <View style={{ width: "100%", backgroundColor: Cores.card, borderRadius: 16, padding: 25, borderTopWidth: 4, borderTopColor: modalInfo.cor ?? novoTema.success }}>
               <Text style={{ color: Cores.texto, fontSize: 18, fontWeight: "bold", marginBottom: 12, textAlign: "center" }}>{modalInfo.titulo}</Text>
               <Text style={{ color: Cores.secundario, fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>{modalInfo.mensagem}</Text>
               <TouchableOpacity
-                style={{ backgroundColor: modalInfo.cor ?? "#2A9D8F", paddingVertical: 14, borderRadius: 10, alignItems: "center" }}
+                style={{ backgroundColor: modalInfo.cor ?? novoTema.success, paddingVertical: 14, borderRadius: 10, alignItems: "center" }}
                 onPress={() => setModalInfo(null)}
               >
                 <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>OK</Text>
@@ -1431,7 +1431,7 @@ export default function ConfiguracoesScreen() {
       {modalConfirmarAcao && (
         <FinFlowPopup animationType="fade" transparent visible onRequestClose={() => setModalConfirmarAcao(null)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.78)", justifyContent: "center", alignItems: "center", padding: 24 }}>
-            <View style={{ width: "100%", maxWidth: 520, backgroundColor: Cores.card, borderRadius: 24, paddingHorizontal: 24, paddingTop: 30, paddingBottom: 24, borderTopWidth: 4, borderTopColor: modalConfirmarAcao.cor ?? "#2A9D8F" }}>
+            <View style={{ width: "100%", maxWidth: 520, backgroundColor: Cores.card, borderRadius: 24, paddingHorizontal: 24, paddingTop: 30, paddingBottom: 24, borderTopWidth: 4, borderTopColor: modalConfirmarAcao.cor ?? novoTema.success }}>
               <Text style={{ color: Cores.texto, fontSize: 24, fontWeight: "800", marginBottom: modalConfirmarAcao.aviso ? 16 : 18, textAlign: "center" }}>
                 {modalConfirmarAcao.titulo}
               </Text>
@@ -1443,7 +1443,7 @@ export default function ConfiguracoesScreen() {
                 {modalConfirmarAcao.mensagem}
               </Text>
               <TouchableOpacity
-                style={{ minHeight: 54, justifyContent: "center", backgroundColor: modalConfirmarAcao.cor ?? "#2A9D8F", paddingVertical: 14, borderRadius: 14, alignItems: "center", marginBottom: 12 }}
+                style={{ minHeight: 54, justifyContent: "center", backgroundColor: modalConfirmarAcao.cor ?? novoTema.success, paddingVertical: 14, borderRadius: 14, alignItems: "center", marginBottom: 12 }}
                 onPress={modalConfirmarAcao.onConfirm}
               >
                 <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 17 }}>{modalConfirmarAcao.labelConfirm}</Text>
@@ -1471,7 +1471,7 @@ export default function ConfiguracoesScreen() {
             style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", alignItems: "center", padding: 24 }}
             behavior={Platform.OS === "ios" ? "padding" : "height"}
           >
-            <View style={{ width: "100%", backgroundColor: Cores.card, borderRadius: 16, padding: 25, borderTopWidth: 4, borderTopColor: "#FF4444" }}>
+            <View style={{ width: "100%", backgroundColor: Cores.card, borderRadius: 16, padding: 25, borderTopWidth: 4, borderTopColor: novoTema.destructive }}>
               <Text style={{ color: Cores.texto, fontSize: 18, fontWeight: "bold", marginBottom: 12, textAlign: "center" }}>
                 Confirme sua senha
               </Text>
@@ -1479,7 +1479,7 @@ export default function ConfiguracoesScreen() {
                 Por segurança, digite sua senha atual para apagar permanentemente sua conta e todos os seus dados.
               </Text>
               <TextInput
-                style={[styles.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto, marginBottom: 20 }]}
+                style={[styles.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto, marginBottom: 20 }]}
                 placeholder="Senha atual"
                 placeholderTextColor={Cores.secundario}
                 secureTextEntry
@@ -1491,7 +1491,7 @@ export default function ConfiguracoesScreen() {
               />
               {hasVerifiedFactor(session?.user) && (
                 <TextInput
-                  style={[styles.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto, marginBottom: 20, textAlign: "center", letterSpacing: 6, fontSize: 20 }]}
+                  style={[styles.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto, marginBottom: 20, textAlign: "center", letterSpacing: 6, fontSize: 20 }]}
                   placeholder="Código do autenticador"
                   placeholderTextColor={Cores.secundario}
                   keyboardType="number-pad"
@@ -1504,7 +1504,7 @@ export default function ConfiguracoesScreen() {
                 />
               )}
               <TouchableOpacity
-                style={{ backgroundColor: "#FF4444", paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 10, opacity: verificandoExclusao ? 0.6 : 1 }}
+                style={{ backgroundColor: novoTema.destructive, paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 10, opacity: verificandoExclusao ? 0.6 : 1 }}
                 onPress={confirmarSenhaEApagarConta}
                 disabled={verificandoExclusao}
               >
@@ -1529,7 +1529,7 @@ export default function ConfiguracoesScreen() {
             <Text style={[styles.modalTitle, { color: Cores.texto }]}>Editar Perfil</Text>
             <Text style={[styles.inputLabel, { color: Cores.secundario }]}>Nome</Text>
             <TextInput
-              style={[styles.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+              style={[styles.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
               placeholder="Seu nome"
               placeholderTextColor={Cores.secundario}
               value={nomeEdit}
@@ -1540,13 +1540,13 @@ export default function ConfiguracoesScreen() {
               E-mail, telefone opcional e senha ficam protegidos na área Dados de acesso.
             </Text>
             {loadingPerfil ? (
-              <ActivityIndicator size="small" color="#2A9D8F" style={{ marginTop: 10 }} />
+              <ActivityIndicator size="small" color={novoTema.success} style={{ marginTop: 10 }} />
             ) : (
               <View style={styles.modalButtons}>
                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setModalPerfilVisivel(false)}>
                   <Text style={[styles.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.modalBtn, { backgroundColor: "#2A9D8F" }]} onPress={salvarPerfil}>
+                <TouchableOpacity style={[styles.modalBtn, { backgroundColor: novoTema.success }]} onPress={salvarPerfil}>
                   <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Salvar</Text>
                 </TouchableOpacity>
               </View>

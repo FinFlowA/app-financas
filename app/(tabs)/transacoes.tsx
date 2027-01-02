@@ -46,7 +46,7 @@ import {
   OFFLINE_SYNC_COMPLETED_EVENT,
   salvarEdicaoFinanceira,
 } from "../../lib/offline-sync";
-import { FinFlowRadius, FinFlowShadow, FinFlowTabHeader, finFlowTheme } from "../../constants/finflow-design";
+import { FinFlowRadius, FinFlowShadow, FinFlowTabHeader, visualAccent, finFlowTheme } from "../../constants/finflow-design";
 import { randomUuidCompat } from "../../lib/optional-native-modules";
 import {
   createInvoiceOperationRequestId,
@@ -147,7 +147,7 @@ const getEstiloBanco = (nome: string, isDark: boolean) => {
   if (n.includes("caixa")) return { bg: "#005CA9", text: "#FFF" };
   if (n.includes("c6")) return { bg: "#242424", text: "#FFF" };
   if (n.includes("carteira") || n.includes("dinheiro")) return { bg: "#2A9D8F", text: "#FFF" };
-  return { bg: isDark ? "#333" : "#E3F2FD", text: isDark ? "#FFF" : "#1976D2" };
+  return { bg: isDark ? "#333" : "#E3F2FD", text: isDark ? "#FFF" : finFlowTheme(false).info };
 };
 
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -928,14 +928,14 @@ export default function TransacoesScreen() {
           labelFuturas: "Esta e as próximas",
           onFuturas: () => { setModalOpcoesSerie(null); deletarFuturas(transacao); },
           labelSerie: "Todas as parcelas em aberto",
-          corSerie: "#E76F51",
+          corSerie: novoTema.danger,
           onSerie: () => { setModalOpcoesSerie(null); deletarTodasParcelasEmAberto(transacao); },
         } : {
           // Fixas: encerra a repetição a partir deste item (os anteriores continuam).
           labelFuturas: "Esta e as próximas",
           onFuturas: () => { setModalOpcoesSerie(null); encerrarFixaAPartirDe(transacao); },
           labelSerie: "Toda a série",
-          corSerie: "#E76F51",
+          corSerie: novoTema.danger,
           onSerie: () => {
             setModalOpcoesSerie(null);
             deletarSerie(transacao);
@@ -2062,8 +2062,8 @@ export default function TransacoesScreen() {
               setAtualizandoTela(true);
               void carregarDados().finally(() => setAtualizandoTela(false));
             }}
-            tintColor="#2A9D8F"
-            colors={["#2A9D8F"]}
+            tintColor={novoTema.success}
+            colors={[novoTema.success]}
             progressViewOffset={FinFlowTabHeader.expandedHeight}
           />
         )}
@@ -2093,11 +2093,11 @@ export default function TransacoesScreen() {
                 setFiltroStatus(item.key === "atrasados" ? "todos" : item.key);
                 setPaginaAtual(1);
               }}
-              style={[styles.statusFilter, { backgroundColor: ativo ? "#23977F" : Cores.cardFundo, borderColor: ativo ? "#23977F" : Cores.borda }]}
+              style={[styles.statusFilter, { backgroundColor: ativo ? (isDark ? "#23977F" : novoTema.primary) : Cores.cardFundo, borderColor: ativo ? (isDark ? "#23977F" : novoTema.primary) : Cores.borda }]}
             >
               <View style={styles.statusFilterContent}>
                 {item.key === "atrasados" && quantidadeAtrasadasNoEscopo > 0 && (
-                  <MaterialIcons name="warning-amber" size={14} color={ativo ? "#FFF" : "#E76F51"} />
+                  <MaterialIcons name="warning-amber" size={14} color={ativo ? "#FFF" : novoTema.danger} />
                 )}
                 <Text style={[styles.statusFilterText, { color: ativo ? "#FFF" : Cores.textoSecundario }]} numberOfLines={1} adjustsFontSizeToFit>{item.label}</Text>
               </View>
@@ -2150,61 +2150,61 @@ export default function TransacoesScreen() {
           </View>
           {temFiltroAtivo && (
             <TouchableOpacity onPress={limparFiltros} style={[styles.clearFiltersButton, { backgroundColor: Cores.pillFundo }]}>
-              <MaterialIcons name="restart-alt" size={15} color="#E76F51" />
-              <Text style={styles.clearFiltersText}>Limpar</Text>
+              <MaterialIcons name="restart-alt" size={15} color={novoTema.danger} />
+              <Text style={[styles.clearFiltersText, !isDark && { color: novoTema.danger }]}>Limpar</Text>
             </TouchableOpacity>
           )}
         </View>
 
-        <View style={[styles.periodSelector, { backgroundColor: Cores.pillFundo, borderColor: mesSelecionado !== mesAtualChave || periodoHistorico ? "#805AD5" : Cores.borda }]}>
+        <View style={[styles.periodSelector, { backgroundColor: Cores.pillFundo, borderColor: mesSelecionado !== mesAtualChave || periodoHistorico ? novoTema.accent : Cores.borda }]}>
           <TouchableOpacity onPress={() => alterarMes(-1)} style={styles.periodSelectorArrow} accessibilityLabel={periodoHistorico ? "Período anterior" : "Mês anterior"}>
-            <MaterialIcons name="chevron-left" size={25} color="#805AD5" />
+            <MaterialIcons name="chevron-left" size={25} color={novoTema.accent} />
           </TouchableOpacity>
           <TouchableOpacity onPress={abrirSeletorPeriodo} style={styles.periodSelectorCenter} accessibilityLabel={`Período selecionado: ${periodoHistorico ? rotuloPeriodo(periodoHistorico) : formatarMesAno(mesSelecionado)}. Toque para escolher o mês ou um período.`}>
-            <MaterialIcons name="calendar-today" size={16} color="#805AD5" />
+            <MaterialIcons name="calendar-today" size={16} color={novoTema.accent} />
             <Text style={[styles.periodSelectorText, { color: Cores.textoPrincipal }]} numberOfLines={1} adjustsFontSizeToFit>{periodoHistorico ? rotuloPeriodo(periodoHistorico) : formatarMesAno(mesSelecionado)}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => alterarMes(1)} style={styles.periodSelectorArrow} accessibilityLabel={periodoHistorico ? "Próximo período" : "Próximo mês"}>
-            <MaterialIcons name="chevron-right" size={25} color="#805AD5" />
+            <MaterialIcons name="chevron-right" size={25} color={novoTema.accent} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.filterButtonsRow}>
           <TouchableOpacity
-            style={[styles.mainFilterButton, { backgroundColor: filtrosTipo.length > 0 ? "#F4A26114" : Cores.pillFundo, borderColor: filtrosTipo.length > 0 ? "#F4A261" : Cores.borda }]}
+            style={[styles.mainFilterButton, { backgroundColor: filtrosTipo.length > 0 ? "#F4A26114" : Cores.pillFundo, borderColor: filtrosTipo.length > 0 ? novoTema.warning : novoTema.fieldBorder }]}
             onPress={() => setModalFiltroTipo(true)}
             accessibilityLabel={`Filtrar por tipo. Seleção atual: ${resumoFiltroTipo}`}
           >
             <View style={styles.mainFilterLabelRow}>
-              <MaterialIcons name="swap-vert" size={15} color={filtrosTipo.length > 0 ? "#F4A261" : Cores.textoSecundario} />
+              <MaterialIcons name="swap-vert" size={15} color={filtrosTipo.length > 0 ? novoTema.warning : Cores.textoSecundario} />
               <Text style={[styles.mainFilterLabel, { color: Cores.textoSecundario }]}>TIPO</Text>
             </View>
-            <Text style={[styles.mainFilterValue, { color: filtrosTipo.length > 0 ? "#D98324" : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroTipo}</Text>
+            <Text style={[styles.mainFilterValue, { color: filtrosTipo.length > 0 ? (isDark ? "#D98324" : novoTema.warning) : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroTipo}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.mainFilterButton, { backgroundColor: filtroContas.length > 0 ? "#457B9D14" : Cores.pillFundo, borderColor: filtroContas.length > 0 ? "#457B9D" : Cores.borda }]}
+            style={[styles.mainFilterButton, { backgroundColor: filtroContas.length > 0 ? "#457B9D14" : Cores.pillFundo, borderColor: filtroContas.length > 0 ? novoTema.info : novoTema.fieldBorder }]}
             onPress={() => setModalFiltroConta(true)}
             accessibilityLabel={`Filtrar por conta. Seleção atual: ${resumoFiltroContas}`}
           >
             <View style={styles.mainFilterLabelRow}>
-              <MaterialIcons name="account-balance-wallet" size={15} color={filtroContas.length > 0 ? "#457B9D" : Cores.textoSecundario} />
+              <MaterialIcons name="account-balance-wallet" size={15} color={filtroContas.length > 0 ? novoTema.info : Cores.textoSecundario} />
               <Text style={[styles.mainFilterLabel, { color: Cores.textoSecundario }]}>CONTA</Text>
             </View>
-            <Text style={[styles.mainFilterValue, { color: filtroContas.length > 0 ? "#457B9D" : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroContas}</Text>
+            <Text style={[styles.mainFilterValue, { color: filtroContas.length > 0 ? novoTema.info : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroContas}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             disabled={filtroSomenteSemCategoria}
-            style={[styles.mainFilterButton, { backgroundColor: filtroCategorias.length > 0 ? "#2A9D8F14" : Cores.pillFundo, borderColor: filtroCategorias.length > 0 ? "#2A9D8F" : Cores.borda, opacity: filtroSomenteSemCategoria ? 0.48 : 1 }]}
+            style={[styles.mainFilterButton, { backgroundColor: filtroCategorias.length > 0 ? "#2A9D8F14" : Cores.pillFundo, borderColor: filtroCategorias.length > 0 ? novoTema.success : novoTema.fieldBorder, opacity: filtroSomenteSemCategoria ? 0.48 : 1 }]}
             onPress={() => setModalFiltroCat(true)}
             accessibilityLabel={`Filtrar por categoria. Seleção atual: ${resumoFiltroCategorias}`}
           >
             <View style={styles.mainFilterLabelRow}>
-              <MaterialIcons name={filtroSomenteSemCategoria ? "label-off" : "label"} size={15} color={filtroCategorias.length > 0 ? "#2A9D8F" : Cores.textoSecundario} />
+              <MaterialIcons name={filtroSomenteSemCategoria ? "label-off" : "label"} size={15} color={filtroCategorias.length > 0 ? novoTema.success : Cores.textoSecundario} />
               <Text style={[styles.mainFilterLabel, { color: Cores.textoSecundario }]}>CATEGORIA</Text>
             </View>
-            <Text style={[styles.mainFilterValue, { color: filtroCategorias.length > 0 ? "#2A9D8F" : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroCategorias}</Text>
+            <Text style={[styles.mainFilterValue, { color: filtroCategorias.length > 0 ? novoTema.success : Cores.textoPrincipal }]} numberOfLines={1}>{resumoFiltroCategorias}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -2236,7 +2236,7 @@ export default function TransacoesScreen() {
                     onPress={limparFiltros}
                     style={{ marginTop: 12, backgroundColor: "#457B9D22", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 }}
                   >
-                    <Text style={{ color: "#457B9D", fontWeight: "600" }}>Limpar filtros</Text>
+                    <Text style={{ color: novoTema.info, fontWeight: "600" }}>Limpar filtros</Text>
                   </TouchableOpacity>
                 </>
               ) : (
@@ -2310,7 +2310,7 @@ export default function TransacoesScreen() {
                         </Text>
                       </View>
                       <View style={styles.transacaoAcoes}>
-                        <Text style={[styles.transacaoValor, { color: g.pago ? Cores.textoSecundario : "#EF4444" }]}>
+                        <Text style={[styles.transacaoValor, { color: g.pago ? Cores.textoSecundario : (isDark ? "#EF4444" : novoTema.danger) }]}>
                           - {fmtReais(g.total)}
                         </Text>
                         <View style={[styles.statusBadge, { backgroundColor: g.pago ? "#D1FAE5" : "#FEE2E2" }]}>
@@ -2328,15 +2328,15 @@ export default function TransacoesScreen() {
               const resumoPagamento = resumoPagamentoDaTransacao(t);
               const conta = contas.find((c) => c.id === t.conta_id);
               const categoria = categorias.find((c) => c.id === t.categoria_id);
-              const estiloConta = conta ? getEstiloBanco(conta.nome, isDark) : { bg: isDark ? "#333" : "#E3F2FD", text: isDark ? "#FFF" : "#1976D2" };
+              const estiloConta = conta ? getEstiloBanco(conta.nome, isDark) : { bg: isDark ? "#333" : "#E3F2FD", text: isDark ? "#FFF" : finFlowTheme(false).info };
               const isPendente = !resumoPagamento.isFullyPaid;
               const dataT = new Date(parseInt(partes[0]), parseInt(partes[1]) - 1, parseInt(partes[2]));
               const isVencida = isPendente && dataT < hojeRef;
               const transferencia = isTransferencia(t.descricao) || isMovimentoObjetivo(t.descricao);
-              const corValor = transferencia ? "#F4A261" : t.tipo === "receita" ? "#2A9D8F" : "#E76F51";
+              const corValor = transferencia ? novoTema.warning : t.tipo === "receita" ? novoTema.success : novoTema.danger;
               const prefixoValor = t.tipo === "receita" ? "+" : "-";
               const pagamentoParcial = resumoPagamento.paymentCount > 0 && resumoPagamento.remainingValue > 0;
-              const corStatus = isVencida ? "#DC2626" : pagamentoParcial ? "#805AD5" : "#F59E0B";
+              const corStatus = isVencida ? (isDark ? "#DC2626" : novoTema.danger) : pagamentoParcial ? novoTema.accent : novoTema.pending;
               const textoStatus = pagamentoParcial
                 ? isVencida ? "Parcial vencida" : "Pagamento parcial"
                 : isVencida ? "Vencida" : t.tipo === "receita" ? "A receber" : "A pagar";
@@ -2359,8 +2359,8 @@ export default function TransacoesScreen() {
                   activeOpacity={0.75}
                 >
                   {/* Coluna esquerda: categoria */}
-                  <View style={[styles.transactionIcon, { backgroundColor: `${categoria?.cor ?? (transferencia ? "#F4A261" : corValor)}22` }]}>
-                    <MaterialIcons name={(categoria?.icone as any) ?? (transferencia ? "swap-horiz" : t.tipo === "receita" ? "payments" : "receipt-long")} size={20} color={categoria?.cor ?? (transferencia ? "#F4A261" : corValor)} />
+                  <View style={[styles.transactionIcon, { backgroundColor: `${categoria?.cor ?? (transferencia ? novoTema.warning : corValor)}22` }]}>
+                    <MaterialIcons name={(categoria?.icone as any) ?? (transferencia ? "swap-horiz" : t.tipo === "receita" ? "payments" : "receipt-long")} size={20} color={visualAccent(categoria?.cor ?? (transferencia ? novoTema.warning : corValor), isDark)} />
                   </View>
 
                   {/* Coluna central: descrição + badges */}
@@ -2384,10 +2384,10 @@ export default function TransacoesScreen() {
                         <Text style={[styles.pendenteText, { color: corStatus }]}>{textoStatus}</Text>
                       </View>}
                       {isPendente && t.incerta && <View style={[styles.pendentePill, { backgroundColor: "#8B6CDB22" }]}>
-                        <Text style={[styles.pendenteText, { color: "#8B6CDB" }]}>Incerto</Text>
+                        <Text style={[styles.pendenteText, { color: (isDark ? "#8B6CDB" : novoTema.accent) }]}>Incerto</Text>
                       </View>}
                       {transacoesConciliadas.has(t.id) && <View style={[styles.pendentePill, { backgroundColor: "#457B9D22" }]}>
-                        <Text style={[styles.pendenteText, { color: "#457B9D" }]}>Conciliado</Text>
+                        <Text style={[styles.pendenteText, { color: novoTema.info }]}>Conciliado</Text>
                       </View>}
                       {t.criado_por_ia && <View
                         style={styles.aiPill}
@@ -2437,12 +2437,12 @@ export default function TransacoesScreen() {
               <Text style={[styles.footerLabel, { color: Cores.textoSecundario }]}>{periodoHistorico ? "Total do período" : "Total do mês"}</Text>
               <View style={styles.footerTotais}>
                 <View style={styles.footerItem}>
-                  <MaterialIcons name="arrow-upward" size={12} color="#2A9D8F" />
-                  <Text style={styles.footerValorReceita}>{fmtReais(totalReceitas)}</Text>
+                  <MaterialIcons name="arrow-upward" size={12} color={novoTema.success} />
+                  <Text style={[styles.footerValorReceita, !isDark && { color: novoTema.success }]}>{fmtReais(totalReceitas)}</Text>
                 </View>
                 <View style={styles.footerItem}>
-                  <MaterialIcons name="arrow-downward" size={12} color="#E76F51" />
-                  <Text style={styles.footerValorDespesa}>{fmtReais(totalDespesas)}</Text>
+                  <MaterialIcons name="arrow-downward" size={12} color={novoTema.danger} />
+                  <Text style={[styles.footerValorDespesa, !isDark && { color: novoTema.danger }]}>{fmtReais(totalDespesas)}</Text>
                 </View>
               </View>
             </View>
@@ -2467,13 +2467,13 @@ export default function TransacoesScreen() {
               </Text>
               <View style={{ backgroundColor: Cores.blocoData, borderRadius: 12, padding: 14, alignItems: "center", marginBottom: 16 }}>
                 <Text style={{ color: Cores.textoSecundario, fontSize: 12 }}>Valor da fatura</Text>
-                <Text style={{ color: "#E76F51", fontSize: 24, fontWeight: "bold", marginTop: 3 }}>{fmtReais(faturaAbrirCartao.total)}</Text>
+                <Text style={{ color: novoTema.danger, fontSize: 24, fontWeight: "bold", marginTop: 3 }}>{fmtReais(faturaAbrirCartao.total)}</Text>
               </View>
               <Text style={{ color: Cores.textoSecundario, textAlign: "center", fontSize: 13, lineHeight: 19, marginBottom: 18 }}>
                 Na tela do cartão você poderá pagar o valor integral, registrar um pagamento parcial ou levar o saldo restante para a próxima fatura.
               </Text>
               <TouchableOpacity
-                style={{ minHeight: 52, borderRadius: 11, backgroundColor: "#2A9D8F", alignItems: "center", justifyContent: "center", marginBottom: 9 }}
+                style={{ minHeight: 52, borderRadius: 11, backgroundColor: novoTema.success, alignItems: "center", justifyContent: "center", marginBottom: 9 }}
                 onPress={() => {
                   const fatura = faturaAbrirCartao;
                   navigateFromFlow({ pathname: "/cartoes", params: { pagarCartaoId: String(fatura.cartao_id), mesFatura: fatura.mes_fatura } } as any);
@@ -2506,7 +2506,7 @@ export default function TransacoesScreen() {
         return (
           <Modal animationType="fade" transparent visible onRequestClose={fecharDetalheTransacao}>
             <View style={styles.modalOverlay}>
-              <View style={[styles.modalContent, styles.paymentDetailModal, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: transferencia ? "#F4A261" : t.tipo === "receita" ? "#2A9D8F" : "#E76F51" }]}>
+              <View style={[styles.modalContent, styles.paymentDetailModal, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: transferencia ? novoTema.warning : t.tipo === "receita" ? novoTema.success : novoTema.danger }]}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.modalTitle, { color: Cores.textoPrincipal, textAlign: "left", marginBottom: 4 }]}>Detalhes do lançamento</Text>
@@ -2518,14 +2518,14 @@ export default function TransacoesScreen() {
                 </View>
                 <ScrollView style={styles.paymentDetailBody} contentContainerStyle={styles.paymentDetailBodyContent} showsVerticalScrollIndicator={false}>
                 <View style={{ backgroundColor: Cores.blocoData, borderRadius: 12, padding: 14, gap: 10 }}>
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Total do agendamento</Text><Text style={{ color: t.tipo === "receita" ? "#2A9D8F" : "#E76F51", fontWeight: "800" }}>{fmtReais(resumoPagamento.totalValue)}</Text></View>
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Total realizado</Text><Text style={{ color: "#2A9D8F", fontWeight: "800" }}>{fmtReais(resumoPagamento.paidTotal)}</Text></View>
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Restante</Text><Text style={{ color: resumoPagamento.remainingValue > 0 ? "#F59E0B" : Cores.textoSecundario, fontWeight: "800" }}>{fmtReais(resumoPagamento.remainingValue)}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Total do agendamento</Text><Text style={{ color: t.tipo === "receita" ? novoTema.success : novoTema.danger, fontWeight: "800" }}>{fmtReais(resumoPagamento.totalValue)}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Total realizado</Text><Text style={{ color: novoTema.success, fontWeight: "800" }}>{fmtReais(resumoPagamento.paidTotal)}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Restante</Text><Text style={{ color: resumoPagamento.remainingValue > 0 ? novoTema.pending : Cores.textoSecundario, fontWeight: "800" }}>{fmtReais(resumoPagamento.remainingValue)}</Text></View>
                   {(!possuiPagamentos || concluida) && (
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Status</Text><Text style={{ color: concluida ? "#2A9D8F" : "#F59E0B", fontWeight: "700" }}>{concluida ? "Concluído" : "Pendente"}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Status</Text><Text style={{ color: concluida ? novoTema.success : novoTema.pending, fontWeight: "700" }}>{concluida ? "Concluído" : "Pendente"}</Text></View>
                   )}
                   {possuiPagamentos && !concluida && (
-                    <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Status</Text><Text style={{ color: "#805AD5", fontWeight: "700" }}>Parcialmente realizado</Text></View>
+                    <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Status</Text><Text style={{ color: novoTema.accent, fontWeight: "700" }}>Parcialmente realizado</Text></View>
                   )}
                   <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Data agendada</Text><Text style={{ color: Cores.textoPrincipal }}>{(resumoPagamento.scheduledDate ?? t.data_vencimento).split("-").reverse().join("/")}</Text></View>
                   {t.data_realizacao && <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Data realizada</Text><Text style={{ color: Cores.textoPrincipal }}>{t.data_realizacao.split("-").reverse().join("/")}</Text></View>}
@@ -2548,7 +2548,7 @@ export default function TransacoesScreen() {
                     <Text style={[styles.paymentHistoryEmpty, { color: Cores.textoSecundario }]}>Carregando pagamentos...</Text>
                   ) : erroPagamentosDetalhe ? (
                     <View style={{ gap: 8 }}>
-                      <Text style={[styles.paymentHistoryEmpty, { color: "#E76F51" }]}>{erroPagamentosDetalhe}</Text>
+                      <Text style={[styles.paymentHistoryEmpty, { color: novoTema.danger }]}>{erroPagamentosDetalhe}</Text>
                       <TouchableOpacity style={[styles.paymentHistoryRetry, { backgroundColor: Cores.pillFundo }]} onPress={() => { void abrirDetalheTransacao(t); }}>
                         <Text style={{ color: Cores.textoPrincipal, fontWeight: "700" }}>Tentar novamente</Text>
                       </TouchableOpacity>
@@ -2560,7 +2560,7 @@ export default function TransacoesScreen() {
                       {historicoPagamentosDetalhe?.payments.map((pagamento) => (
                         <View key={pagamento.paymentId} style={[styles.paymentHistoryRow, { borderTopColor: Cores.borda, opacity: pagamento.active ? 1 : 0.58 }]}>
                           <View style={[styles.paymentHistoryIcon, { backgroundColor: pagamento.active ? "#2A9D8F22" : "#E76F5122" }]}>
-                            <MaterialIcons name={pagamento.active ? "check" : "undo"} size={17} color={pagamento.active ? "#2A9D8F" : "#E76F51"} />
+                            <MaterialIcons name={pagamento.active ? "check" : "undo"} size={17} color={pagamento.active ? novoTema.success : novoTema.danger} />
                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={{ color: Cores.textoPrincipal, fontWeight: "700" }}>
@@ -2575,7 +2575,7 @@ export default function TransacoesScreen() {
                               </Text>
                             )}
                           </View>
-                          <Text style={{ color: pagamento.active ? "#2A9D8F" : Cores.textoSecundario, fontWeight: "800" }}>{fmtReais(pagamento.value)}</Text>
+                          <Text style={{ color: pagamento.active ? novoTema.success : Cores.textoSecundario, fontWeight: "800" }}>{fmtReais(pagamento.value)}</Text>
                         </View>
                       ))}
                     </View>
@@ -2591,19 +2591,19 @@ export default function TransacoesScreen() {
                         setModalDeleteSimples(t);
                       }}
                     >
-                      <MaterialIcons name="undo" size={20} color="#F59E0B" />
-                      <Text style={{ color: "#F59E0B", fontWeight: "700" }}>Estornar pagamento</Text>
+                      <MaterialIcons name="undo" size={20} color={novoTema.pending} />
+                      <Text style={{ color: novoTema.pending, fontWeight: "700" }}>Estornar pagamento</Text>
                     </TouchableOpacity>
                   ) : (
                     <>
                       {!concluida && (
                         <TouchableOpacity style={[styles.detalheAcao, { backgroundColor: "#457B9D22" }]} onPress={() => { fecharDetalheTransacao(); abrirEditarTransacao(t); }}>
-                          <MaterialIcons name="edit" size={20} color="#457B9D" /><Text style={{ color: "#457B9D", fontWeight: "700" }}>Editar</Text>
+                          <MaterialIcons name="edit" size={20} color={novoTema.info} /><Text style={{ color: novoTema.info, fontWeight: "700" }}>Editar</Text>
                         </TouchableOpacity>
                       )}
                       {!concluida && (
                         <TouchableOpacity style={[styles.detalheAcao, { backgroundColor: "#2A9D8F22" }]} onPress={() => concluirDepoisDeFecharDetalhe(transacaoPendenteAtual)}>
-                          <MaterialIcons name="check-circle" size={20} color="#2A9D8F" /><Text style={{ color: "#2A9D8F", fontWeight: "700" }}>Concluir restante</Text>
+                          <MaterialIcons name="check-circle" size={20} color={novoTema.success} /><Text style={{ color: novoTema.success, fontWeight: "700" }}>Concluir restante</Text>
                         </TouchableOpacity>
                       )}
                       {possuiPagamentos && (
@@ -2614,16 +2614,16 @@ export default function TransacoesScreen() {
                             setTransacaoEstornarPagamento(t);
                           }}
                         >
-                          <MaterialIcons name="undo" size={20} color="#F59E0B" /><Text style={{ color: "#F59E0B", fontWeight: "700" }}>Estornar último</Text>
+                          <MaterialIcons name="undo" size={20} color={novoTema.pending} /><Text style={{ color: novoTema.pending, fontWeight: "700" }}>Estornar último</Text>
                         </TouchableOpacity>
                       )}
                       {concluida && !possuiPagamentos && (
                         <TouchableOpacity style={[styles.detalheAcao, { backgroundColor: "#2A9D8F22" }]} onPress={() => { fecharDetalheTransacao(); void aplicarStatus(t, "pendente"); }}>
-                          <MaterialIcons name="undo" size={20} color="#2A9D8F" /><Text style={{ color: "#2A9D8F", fontWeight: "700" }}>Reabrir</Text>
+                          <MaterialIcons name="undo" size={20} color={novoTema.success} /><Text style={{ color: novoTema.success, fontWeight: "700" }}>Reabrir</Text>
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity style={[styles.detalheAcao, { backgroundColor: "#E76F5122" }]} onPress={() => { fecharDetalheTransacao(); deletarTransacao(t.id); }}>
-                        <MaterialIcons name="delete-outline" size={20} color="#E76F51" /><Text style={{ color: "#E76F51", fontWeight: "700" }}>Excluir</Text>
+                        <MaterialIcons name="delete-outline" size={20} color={novoTema.danger} /><Text style={{ color: novoTema.danger, fontWeight: "700" }}>Excluir</Text>
                       </TouchableOpacity>
                     </>
                   )}
@@ -2640,10 +2640,10 @@ export default function TransacoesScreen() {
         return (
           <FinFlowPopup animationType="fade" transparent visible onRequestClose={() => setTransacaoEstornarPagamento(null)}>
             <View style={styles.modalOverlay}>
-              <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: "#F59E0B" }]}>
+              <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: novoTema.pending }]}>
                 <View style={{ alignItems: "center", marginBottom: 12 }}>
                   <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: "#F59E0B22", alignItems: "center", justifyContent: "center" }}>
-                    <MaterialIcons name="undo" size={30} color="#F59E0B" />
+                    <MaterialIcons name="undo" size={30} color={novoTema.pending} />
                   </View>
                 </View>
                 <Text style={[styles.modalTitle, { color: Cores.textoPrincipal, marginBottom: 8 }]}>Estornar último pagamento</Text>
@@ -2651,11 +2651,11 @@ export default function TransacoesScreen() {
                   Somente o pagamento mais recente será desfeito. Os anteriores continuarão realizados e o valor voltará para o restante deste mesmo agendamento.
                 </Text>
                 <View style={[styles.paymentReopenSummary, { backgroundColor: Cores.blocoData }]}>
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Realizado agora</Text><Text style={{ color: "#2A9D8F", fontWeight: "800" }}>{fmtReais(resumo.paidTotal)}</Text></View>
-                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Restante agora</Text><Text style={{ color: "#F59E0B", fontWeight: "800" }}>{fmtReais(resumo.remainingValue)}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Realizado agora</Text><Text style={{ color: novoTema.success, fontWeight: "800" }}>{fmtReais(resumo.paidTotal)}</Text></View>
+                  <View style={styles.detalheLinha}><Text style={{ color: Cores.textoSecundario }}>Restante agora</Text><Text style={{ color: novoTema.pending, fontWeight: "800" }}>{fmtReais(resumo.remainingValue)}</Text></View>
                 </View>
                 <TouchableOpacity
-                  style={{ backgroundColor: "#F59E0B", minHeight: 50, borderRadius: 11, alignItems: "center", justifyContent: "center", marginBottom: 9, opacity: salvandoRealizacao ? 0.55 : 1 }}
+                  style={{ backgroundColor: novoTema.pending, minHeight: 50, borderRadius: 11, alignItems: "center", justifyContent: "center", marginBottom: 9, opacity: salvandoRealizacao ? 0.55 : 1 }}
                   disabled={salvandoRealizacao}
                   onPress={() => {
                     setTransacaoEstornarPagamento(null);
@@ -2688,7 +2688,7 @@ export default function TransacoesScreen() {
             <View style={[styles.modalContent, {
               backgroundColor: Cores.cardFundo,
               borderTopWidth: 4,
-              borderTopColor: "#F59E0B",
+              borderTopColor: novoTema.pending,
             }]}
             >
               <View style={{ alignItems: "center", marginBottom: 12 }}>
@@ -2701,7 +2701,7 @@ export default function TransacoesScreen() {
                   justifyContent: "center",
                 }}
                 >
-                  <MaterialIcons name="payments" size={30} color="#F59E0B" />
+                  <MaterialIcons name="payments" size={30} color={novoTema.pending} />
                 </View>
               </View>
               <Text style={[styles.modalTitle, { color: Cores.textoPrincipal, marginBottom: 8 }]}>
@@ -2718,7 +2718,7 @@ export default function TransacoesScreen() {
               </Text>
               <TouchableOpacity
                 style={{
-                  backgroundColor: "#2A9D8F",
+                  backgroundColor: novoTema.success,
                   minHeight: 50,
                   borderRadius: 11,
                   alignItems: "center",
@@ -2736,10 +2736,10 @@ export default function TransacoesScreen() {
       {faturaEstornar && (
         <FinFlowPopup animationType="fade" transparent visible onRequestClose={() => setFaturaEstornar(null)}>
           <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: "#F59E0B" }]}>
+            <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderTopWidth: 4, borderTopColor: novoTema.pending }]}>
               <View style={{ alignItems: "center", marginBottom: 12 }}>
                 <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#F59E0B22", alignItems: "center", justifyContent: "center" }}>
-                  <MaterialIcons name="undo" size={30} color="#F59E0B" />
+                  <MaterialIcons name="undo" size={30} color={novoTema.pending} />
                 </View>
               </View>
               <Text style={[styles.modalTitle, { color: Cores.textoPrincipal, marginBottom: 8 }]}>Estornar pagamento</Text>
@@ -2747,7 +2747,7 @@ export default function TransacoesScreen() {
                 Somente o pagamento mais recente de {faturaEstornar.cartao_nome} — {formatarMesAno(faturaEstornar.mes_fatura)} será estornado. Pagamentos anteriores continuarão no Histórico.
               </Text>
               <TouchableOpacity
-                style={{ backgroundColor: "#F59E0B", minHeight: 50, borderRadius: 11, alignItems: "center", justifyContent: "center", marginBottom: 9, opacity: loadingEstornoFatura ? 0.55 : 1 }}
+                style={{ backgroundColor: novoTema.pending, minHeight: 50, borderRadius: 11, alignItems: "center", justifyContent: "center", marginBottom: 9, opacity: loadingEstornoFatura ? 0.55 : 1 }}
                 onPress={() => estornarPagamentosDaFatura(faturaEstornar)}
                 disabled={loadingEstornoFatura}
               >
@@ -2793,7 +2793,7 @@ export default function TransacoesScreen() {
                     { backgroundColor: Cores.blocoData, borderColor: Cores.borda },
                   ]}
                 >
-                  <MaterialIcons name="event-available" size={20} color="#2A9D8F" style={{ marginRight: 10 }} />
+                  <MaterialIcons name="event-available" size={20} color={novoTema.success} style={{ marginRight: 10 }} />
                   {React.createElement("input", {
                     type: "date",
                     value: chaveDataLocal(dataRealizacao),
@@ -2825,10 +2825,10 @@ export default function TransacoesScreen() {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Escolher data de realizacao"
-                  style={[styles.editInput, { backgroundColor: Cores.blocoData, borderColor: Cores.borda, flexDirection: "row", alignItems: "center" }]}
+                  style={[styles.editInput, { backgroundColor: Cores.blocoData, borderColor: novoTema.fieldBorder, flexDirection: "row", alignItems: "center" }]}
                   onPress={() => setMostrarDataRealizacao(true)}
                 >
-                  <MaterialIcons name="event-available" size={20} color="#2A9D8F" style={{ marginRight: 10 }} />
+                  <MaterialIcons name="event-available" size={20} color={novoTema.success} style={{ marginRight: 10 }} />
                   <Text style={{ color: Cores.textoPrincipal, fontWeight: "600" }}>
                     {String(dataRealizacao.getDate()).padStart(2, "0")}/{String(dataRealizacao.getMonth() + 1).padStart(2, "0")}/{dataRealizacao.getFullYear()}
                   </Text>
@@ -2860,13 +2860,13 @@ export default function TransacoesScreen() {
                       <TouchableOpacity key={tipo} onPress={() => {
                         setAjusteTipo(tipo);
                         setAjusteValor("");
-                      }} style={{ flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: "center", backgroundColor: ajusteTipo === tipo ? (tipo === "desconto" ? "#2A9D8F" : tipo === "juros" ? "#E76F51" : "#68727D") : Cores.cardFundo }}>
+                      }} style={{ flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: "center", backgroundColor: ajusteTipo === tipo ? (tipo === "desconto" ? novoTema.success : tipo === "juros" ? novoTema.danger : "#68727D") : Cores.cardFundo }}>
                         <Text style={{ color: ajusteTipo === tipo ? "#FFF" : Cores.textoSecundario, fontSize: 12, fontWeight: "700" }}>{tipo === "nenhum" ? "Sem ajuste" : tipo === "juros" ? "Juros" : "Desconto"}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                   {ajusteTipo !== "nenhum" && (
-                    <View style={[styles.editInput, { marginTop: 10, marginBottom: 0, backgroundColor: Cores.cardFundo, borderColor: Cores.borda, flexDirection: "row", alignItems: "center" }]}>
+                    <View style={[styles.editInput, { marginTop: 10, marginBottom: 0, backgroundColor: Cores.cardFundo, borderColor: novoTema.fieldBorder, flexDirection: "row", alignItems: "center" }]}>
                       <Text style={{ color: Cores.textoSecundario, marginRight: 6 }}>R$</Text>
                       <TextInput ref={realizationAdjustmentInputRef} value={ajusteValor} onChangeText={(texto) => {
                         setAjusteValor(formatarEntradaMoeda(texto));
@@ -2886,7 +2886,7 @@ export default function TransacoesScreen() {
                   <Text style={{ color: Cores.textoSecundario, fontSize: 12, lineHeight: 17, marginBottom: 6 }}>
                     Informe só o valor da conta, sem somar os juros.
                   </Text>
-                  <View style={[styles.editInput, { marginBottom: 6, backgroundColor: Cores.blocoData, borderColor: Cores.borda, flexDirection: "row", alignItems: "center" }]}>
+                  <View style={[styles.editInput, { marginBottom: 6, backgroundColor: Cores.blocoData, borderColor: novoTema.fieldBorder, flexDirection: "row", alignItems: "center" }]}>
                     <Text style={{ color: Cores.textoSecundario, marginRight: 6 }}>R$</Text>
                     <TextInput
                       ref={realizationPrincipalInputRef}
@@ -2906,13 +2906,13 @@ export default function TransacoesScreen() {
                     {jurosConclusaoView > 0 && (
                       <View style={styles.detalheLinha}>
                         <Text style={{ color: Cores.textoSecundario }}>Juros</Text>
-                        <Text style={{ color: "#E76F51", fontWeight: "800" }}>+ {fmtReais(jurosConclusaoView)}</Text>
+                        <Text style={{ color: novoTema.danger, fontWeight: "800" }}>+ {fmtReais(jurosConclusaoView)}</Text>
                       </View>
                     )}
                     {descontoConclusaoView > 0 && (
                       <View style={styles.detalheLinha}>
                         <Text style={{ color: Cores.textoSecundario }}>Desconto</Text>
-                        <Text style={{ color: "#2A9D8F", fontWeight: "800" }}>- {fmtReais(descontoConclusaoView)}</Text>
+                        <Text style={{ color: novoTema.success, fontWeight: "800" }}>- {fmtReais(descontoConclusaoView)}</Text>
                       </View>
                     )}
                     <View style={styles.detalheLinha}>
@@ -2925,16 +2925,16 @@ export default function TransacoesScreen() {
                     </View>
                     <View style={styles.detalheLinha}>
                       <Text style={{ color: Cores.textoSecundario }}>Continua em aberto</Text>
-                      <Text style={{ color: saldoRestanteConclusao > 0 ? "#F59E0B" : "#2A9D8F", fontWeight: "800" }}>{fmtReais(saldoRestanteConclusao)}</Text>
+                      <Text style={{ color: saldoRestanteConclusao > 0 ? novoTema.pending : novoTema.success, fontWeight: "800" }}>{fmtReais(saldoRestanteConclusao)}</Text>
                     </View>
                   </View>
                   {principalRecebidoConclusao > agendadoConclusaoView - descontoConclusaoView + 0.001 && (
-                    <Text style={{ color: "#E76F51", fontSize: 12, lineHeight: 17, marginTop: 6 }}>
+                    <Text style={{ color: novoTema.danger, fontSize: 12, lineHeight: 17, marginTop: 6 }}>
                       O valor recebido está acima do valor da conta. Se entrou mais dinheiro por juros, registre no campo de juros.
                     </Text>
                   )}
                   {saldoRestanteConclusao > 0 && principalRecebidoConclusao <= agendadoConclusaoView - descontoConclusaoView + 0.001 && (
-                    <Text style={{ color: "#F59E0B", fontSize: 12, lineHeight: 17, marginTop: 6 }}>
+                    <Text style={{ color: novoTema.pending, fontSize: 12, lineHeight: 17, marginTop: 6 }}>
                       O saldo de {fmtReais(saldoRestanteConclusao)} continuará pendente neste mesmo agendamento.
                     </Text>
                   )}
@@ -2944,7 +2944,7 @@ export default function TransacoesScreen() {
                 <TouchableOpacity disabled={salvandoRealizacao} style={{ flex: 1, padding: 13, borderRadius: 10, alignItems: "center", backgroundColor: Cores.blocoData, opacity: salvandoRealizacao ? 0.55 : 1 }} onPress={() => setTransacaoConfirmar(null)}>
                   <Text style={{ color: Cores.textoSecundario, fontWeight: "bold" }}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity disabled={salvandoRealizacao} style={{ flex: 1, padding: 13, borderRadius: 10, alignItems: "center", backgroundColor: "#2A9D8F", opacity: salvandoRealizacao ? 0.55 : 1 }} onPress={() => aplicarStatus(transacaoConfirmar, "paga", dataRealizacao)}>
+                <TouchableOpacity disabled={salvandoRealizacao} style={{ flex: 1, padding: 13, borderRadius: 10, alignItems: "center", backgroundColor: novoTema.success, opacity: salvandoRealizacao ? 0.55 : 1 }} onPress={() => aplicarStatus(transacaoConfirmar, "paga", dataRealizacao)}>
                   <Text style={{ color: "#FFF", fontWeight: "bold" }}>{salvandoRealizacao ? "Salvando..." : "Confirmar"}</Text>
                 </TouchableOpacity>
               </View>
@@ -2958,8 +2958,8 @@ export default function TransacoesScreen() {
       {/* MODAIS DE FILTRO */}
       {/* MODAL EDITAR TRANSAÇÃO (mesmo formato do Novo lançamento) */}
       {modalEditarTransVisivel && transacaoEditando && (() => {
-        const corEdicao = transacaoEditando.tipo === "receita" ? "#2A9D8F" : "#E76F51";
-        const coresSeletor = { card: Cores.cardFundo, campo: Cores.pillFundo, borda: Cores.borda, pill: Cores.pillFundo, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario };
+        const corEdicao = transacaoEditando.tipo === "receita" ? novoTema.success : novoTema.danger;
+        const coresSeletor = { card: Cores.cardFundo, campo: Cores.pillFundo, borda: novoTema.fieldBorder, pill: Cores.pillFundo, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario };
         const parcela = getParcelaRecorrencia(transacaoEditando.descricao);
         const pago = editStatus === "paga";
         // Contas ativas, mais a do lançamento se ela estiver arquivada.
@@ -2985,7 +2985,7 @@ export default function TransacoesScreen() {
             <ScrollView style={styles.editFormScroll} contentContainerStyle={styles.editForm} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               <Text style={[styles.editSectionLabel, { color: Cores.textoSecundario }]}>Status</Text>
               <View style={[styles.editStatus, { backgroundColor: pago ? "#2A9D8F1A" : "#E9A15B1A", borderColor: pago ? "#2A9D8F55" : "#E9A15B55" }]}>
-                <MaterialIcons name={pago ? "check-circle" : "schedule"} size={20} color={pago ? "#2A9D8F" : "#E9A15B"} />
+                <MaterialIcons name={pago ? "check-circle" : "schedule"} size={20} color={pago ? novoTema.success : novoTema.overdue} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: Cores.textoPrincipal, fontWeight: "800", fontSize: 14 }}>{pago ? (transacaoEditando.tipo === "receita" ? "Recebido" : "Pago") : "Pendente"}</Text>
                   <Text style={{ color: Cores.textoSecundario, fontSize: 11, lineHeight: 15, marginTop: 2 }}>Para concluir ou reabrir, use a ação do lançamento no Histórico. Assim a data e o valor realizado são confirmados com segurança.</Text>
@@ -2993,7 +2993,7 @@ export default function TransacoesScreen() {
               </View>
 
               <Text style={[styles.editSectionLabel, { color: Cores.textoSecundario }]}>Detalhes</Text>
-              <View style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 <MaterialIcons name="notes" size={19} color={Cores.textoSecundario} />
                 <TextInput style={[styles.editTextInput, { color: Cores.textoPrincipal }]} placeholder="Descrição" placeholderTextColor={Cores.textoSecundario} value={editDescricao} onChangeText={setEditDescricao} />
               </View>
@@ -3003,7 +3003,7 @@ export default function TransacoesScreen() {
                   <Text style={{ color: Cores.textoSecundario, fontSize: 12, fontWeight: "700" }}>Parcela {parcela.atual} de {parcela.total}: informação fixa</Text>
                 </View>
               )}
-              <TouchableOpacity style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]} onPress={() => setMostrarCalendarioEdit(true)} accessibilityLabel="Escolher data">
+              <TouchableOpacity style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]} onPress={() => setMostrarCalendarioEdit(true)} accessibilityLabel="Escolher data">
                 <MaterialIcons name="calendar-today" size={19} color={corEdicao} />
                 <Text style={{ color: Cores.textoPrincipal, fontSize: 16, fontWeight: "500" }}>
                   {String(editData.getDate()).padStart(2, "0")}/{String(editData.getMonth() + 1).padStart(2, "0")}/{editData.getFullYear()}
@@ -3016,10 +3016,10 @@ export default function TransacoesScreen() {
                 aoSelecionar={(data) => { setEditData(data); setMostrarCalendarioEdit(false); }}
                 aoFechar={() => setMostrarCalendarioEdit(false)}
                 corDestaque={corEdicao}
-                cores={{ card: Cores.cardFundo, pill: Cores.pillFundo, borda: Cores.borda, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario }}
+                cores={{ card: Cores.cardFundo, pill: Cores.pillFundo, borda: novoTema.fieldBorder, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario }}
                 subtitulo="Escolha o dia do lançamento."
               />
-              <View style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[styles.editInputWrap, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 <View style={[styles.editCurrency, { backgroundColor: `${corEdicao}22` }]}><Text style={{ color: corEdicao, fontSize: 12, fontWeight: "900" }}>R$</Text></View>
                 <TextInput
                   style={[styles.editTextInput, { color: Cores.textoPrincipal, fontSize: 17, fontWeight: "700" }]}
@@ -3070,7 +3070,7 @@ export default function TransacoesScreen() {
                   tipo={transacaoEditando.tipo}
                   valor={editContatoId}
                   onMudar={setEditContatoId}
-                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: Cores.borda, fundo: Cores.pillFundo, cartao: Cores.cardFundo }}
+                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: novoTema.fieldBorder, fundo: Cores.pillFundo, cartao: Cores.cardFundo }}
                 />
               )}
 
@@ -3078,12 +3078,12 @@ export default function TransacoesScreen() {
                 <OpcaoIncerto
                   marcado={editIncerto}
                   onAlternar={() => setEditIncerto((atual) => !atual)}
-                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: Cores.borda, fundo: Cores.pillFundo }}
+                  cores={{ texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario, borda: novoTema.fieldBorder, fundo: Cores.pillFundo }}
                 />
               )}
 
               <View style={styles.editActions}>
-                <TouchableOpacity style={[styles.editActionButton, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda, borderWidth: 1 }]} onPress={() => setModalEditarTransVisivel(false)}>
+                <TouchableOpacity style={[styles.editActionButton, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder, borderWidth: 1 }]} onPress={() => setModalEditarTransVisivel(false)}>
                   <Text style={{ color: Cores.textoSecundario, fontWeight: "800", fontSize: 15 }}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.editActionButton, { backgroundColor: corEdicao }]} onPress={salvarEdicaoTransacao}>
@@ -3108,14 +3108,14 @@ export default function TransacoesScreen() {
                 {modalOpcoesSerie.descricao}
               </Text>
               <TouchableOpacity
-                style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: "#457B9D", marginBottom: 10 }}
+                style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: novoTema.info, marginBottom: 10 }}
                 onPress={modalOpcoesSerie.onSimples}
               >
                 <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>{modalOpcoesSerie.labelSimples}</Text>
               </TouchableOpacity>
               {modalOpcoesSerie.labelFuturas && (
                 <TouchableOpacity
-                  style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: "#F4A261", marginBottom: 10 }}
+                  style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: novoTema.warning, marginBottom: 10 }}
                   onPress={modalOpcoesSerie.onFuturas}
                 >
                   <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>{modalOpcoesSerie.labelFuturas}</Text>
@@ -3123,7 +3123,7 @@ export default function TransacoesScreen() {
               )}
               {modalOpcoesSerie.labelSerie && (
                 <TouchableOpacity
-                  style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: modalOpcoesSerie.corSerie ?? "#2A9D8F", marginBottom: 10 }}
+                  style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: modalOpcoesSerie.corSerie ?? novoTema.success, marginBottom: 10 }}
                   onPress={modalOpcoesSerie.onSerie}
                 >
                   <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>{modalOpcoesSerie.labelSerie}</Text>
@@ -3144,9 +3144,9 @@ export default function TransacoesScreen() {
       {modalDeleteSimples && (
         <FinFlowPopup animationType="fade" transparent visible onRequestClose={() => { if (!loadingEstornoFatura) setModalDeleteSimples(null); }}>
           <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: isDark ? "#1E1E1E" : "#FFF", borderTopWidth: 3, borderTopColor: parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "#F59E0B" : "#E76F51" }]}>
+            <View style={[styles.modalContent, { backgroundColor: isDark ? "#1E1E1E" : "#FFF", borderTopWidth: 3, borderTopColor: parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? novoTema.pending : novoTema.danger }]}>
               <View style={{ alignItems: "center", marginBottom: 12 }}>
-                <MaterialIcons name={parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "undo" : "delete-outline"} size={36} color={parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "#F59E0B" : "#E76F51"} />
+                <MaterialIcons name={parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "undo" : "delete-outline"} size={36} color={parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? novoTema.pending : novoTema.danger} />
               </View>
               <Text style={[styles.modalTitle, { color: isDark ? "#FFF" : "#1A1A1A" }]}>{parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "Estornar pagamento" : "Excluir"}</Text>
               <Text style={{ color: isDark ? "#AAA" : "#555", textAlign: "center", marginBottom: 24, fontSize: 14 }}>
@@ -3155,7 +3155,7 @@ export default function TransacoesScreen() {
                   : "Tem certeza que deseja apagar esta transação?"}
               </Text>
               <TouchableOpacity
-                style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? "#F59E0B" : "#E76F51", marginBottom: 10, opacity: loadingEstornoFatura ? 0.55 : 1 }}
+                style={{ paddingVertical: 13, borderRadius: 10, alignItems: "center", backgroundColor: parseInvoicePaymentMarker(modalDeleteSimples.descricao) ? novoTema.pending : novoTema.danger, marginBottom: 10, opacity: loadingEstornoFatura ? 0.55 : 1 }}
                 onPress={() => {
                   const transacao = modalDeleteSimples;
                   if (parseInvoicePaymentMarker(transacao.descricao)) {
@@ -3186,7 +3186,7 @@ export default function TransacoesScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda, borderWidth: 1 }]}>
             <View style={styles.filterModalHeader}>
-              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#805AD51F" }]}><MaterialIcons name="calendar-today" size={21} color="#805AD5" /></View>
+              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#805AD51F" }]}><MaterialIcons name="calendar-today" size={21} color={novoTema.accent} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.filterModalTitle, { color: Cores.textoPrincipal }]}>Período do histórico</Text>
                 <Text style={[styles.filterModalSubtitle, { color: Cores.textoSecundario }]}>{modoSeletorPeriodo === "mes" ? "Escolha o ano nas setas e toque no mês." : "Escolha a data de início e a de fim."}</Text>
@@ -3196,13 +3196,13 @@ export default function TransacoesScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.periodModeTabs, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+            <View style={[styles.periodModeTabs, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
               {(["mes", "periodo"] as const).map((modo) => {
                 const ativo = modoSeletorPeriodo === modo;
                 return (
                   <TouchableOpacity
                     key={modo}
-                    style={[styles.periodModeTab, ativo && { backgroundColor: "#805AD5" }]}
+                    style={[styles.periodModeTab, ativo && { backgroundColor: novoTema.accent }]}
                     onPress={() => setModoSeletorPeriodo(modo)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: ativo }}
@@ -3218,12 +3218,12 @@ export default function TransacoesScreen() {
                 {(["inicio", "fim"] as const).map((campo) => (
                   <TouchableOpacity
                     key={campo}
-                    style={[styles.periodDateField, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}
+                    style={[styles.periodDateField, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}
                     onPress={() => setCalendarioPeriodo(campo)}
                     accessibilityRole="button"
                     accessibilityLabel={`${campo === "inicio" ? "Data de início" : "Data de fim"}: ${valorRascunho(campo) ? dataIsoParaBr(valorRascunho(campo)) : "não escolhida"}`}
                   >
-                    <MaterialIcons name="event" size={20} color="#805AD5" />
+                    <MaterialIcons name="event" size={20} color={novoTema.accent} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.yearFilterLabel, { color: Cores.textoSecundario }]}>{campo === "inicio" ? "DE" : "ATÉ"}</Text>
                       <Text style={[styles.periodDateValue, { color: Cores.textoPrincipal }]}>{valorRascunho(campo) ? dataIsoParaBr(valorRascunho(campo)) : "Escolher data"}</Text>
@@ -3232,7 +3232,7 @@ export default function TransacoesScreen() {
                   </TouchableOpacity>
                 ))}
                 <TouchableOpacity
-                  style={[styles.modalBotaoAplicar, { backgroundColor: "#805AD5", opacity: rascunhoPeriodo.inicio && rascunhoPeriodo.fim ? 1 : 0.5 }]}
+                  style={[styles.modalBotaoAplicar, { backgroundColor: novoTema.accent, opacity: rascunhoPeriodo.inicio && rascunhoPeriodo.fim ? 1 : 0.5 }]}
                   onPress={aplicarPeriodo}
                   disabled={!rascunhoPeriodo.inicio || !rascunhoPeriodo.fim}
                 >
@@ -3247,24 +3247,24 @@ export default function TransacoesScreen() {
                     setCalendarioPeriodo(null);
                   }}
                   aoFechar={() => setCalendarioPeriodo(null)}
-                  corDestaque="#805AD5"
-                  cores={{ card: Cores.cardFundo, pill: Cores.pillFundo, borda: Cores.borda, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario }}
+                  corDestaque={novoTema.accent}
+                  cores={{ card: Cores.cardFundo, pill: Cores.pillFundo, borda: novoTema.fieldBorder, texto: Cores.textoPrincipal, textoSecundario: Cores.textoSecundario }}
                   titulo={calendarioPeriodo === "fim" ? "Data de fim" : "Data de início"}
                   subtitulo="Escolha o dia."
                 />
               </>
             ) : (
             <>
-            <View style={[styles.yearFilterStepper, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+            <View style={[styles.yearFilterStepper, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
               <TouchableOpacity onPress={() => setAnoSeletor((ano) => ano - 1)} style={styles.yearFilterArrow} accessibilityLabel="Ano anterior">
-                <MaterialIcons name="chevron-left" size={27} color="#805AD5" />
+                <MaterialIcons name="chevron-left" size={27} color={novoTema.accent} />
               </TouchableOpacity>
               <View style={styles.yearFilterCurrent}>
                 <Text style={[styles.yearFilterLabel, { color: Cores.textoSecundario }]}>ANO</Text>
                 <Text style={[styles.yearFilterValue, { color: Cores.textoPrincipal }]}>{anoSeletor}</Text>
               </View>
               <TouchableOpacity onPress={() => setAnoSeletor((ano) => ano + 1)} style={styles.yearFilterArrow} accessibilityLabel="Próximo ano">
-                <MaterialIcons name="chevron-right" size={27} color="#805AD5" />
+                <MaterialIcons name="chevron-right" size={27} color={novoTema.accent} />
               </TouchableOpacity>
             </View>
 
@@ -3276,20 +3276,20 @@ export default function TransacoesScreen() {
                 return (
                   <TouchableOpacity
                     key={nome}
-                    style={[styles.monthPickerCell, { borderColor: selecionado || atual ? "#805AD5" : Cores.borda, backgroundColor: selecionado ? "#805AD5" : Cores.pillFundo }]}
+                    style={[styles.monthPickerCell, { borderColor: selecionado || atual ? novoTema.accent : novoTema.fieldBorder, backgroundColor: selecionado ? novoTema.accent : Cores.pillFundo }]}
                     onPress={() => escolherMesAno(anoSeletor, indice + 1)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: selecionado }}
                     accessibilityLabel={`${nome} de ${anoSeletor}`}
                   >
-                    <Text style={[styles.monthPickerText, { color: selecionado ? "#FFF" : atual ? "#805AD5" : Cores.textoPrincipal }]}>{nome}</Text>
+                    <Text style={[styles.monthPickerText, { color: selecionado ? "#FFF" : atual ? novoTema.accent : Cores.textoPrincipal }]}>{nome}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
             {(mesSelecionado !== mesAtualChave || periodoHistorico) && (
-              <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: "#805AD5" }]} onPress={() => escolherMesAno(Number(mesAtualChave.slice(0, 4)), Number(mesAtualChave.slice(5, 7)))}>
+              <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: novoTema.accent }]} onPress={() => escolherMesAno(Number(mesAtualChave.slice(0, 4)), Number(mesAtualChave.slice(5, 7)))}>
                 <Text style={styles.modalBotaoTexto}>Voltar para o mês atual</Text>
               </TouchableOpacity>
             )}
@@ -3305,7 +3305,7 @@ export default function TransacoesScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda, borderWidth: 1 }]}>
             <View style={styles.filterModalHeader}>
-              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#F4A2611F" }]}><MaterialIcons name="swap-vert" size={22} color="#F4A261" /></View>
+              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#F4A2611F" }]}><MaterialIcons name="swap-vert" size={22} color={novoTema.warning} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.filterModalTitle, { color: Cores.textoPrincipal }]}>Tipo de lançamento</Text>
                 <Text style={[styles.filterModalSubtitle, { color: Cores.textoSecundario }]}>Selecione um ou mais tipos para combinar no histórico.</Text>
@@ -3316,10 +3316,10 @@ export default function TransacoesScreen() {
             </View>
             <View style={styles.filterModalGrid}>
               {[
-                { key: "todas" as const, label: "Todos", icon: "view-list" as const, bgAtivo: "#457B9D" },
-                { key: "receita" as const, label: "Receitas", icon: "arrow-upward" as const, bgAtivo: "#2A9D8F" },
-                { key: "despesa" as const, label: "Despesas", icon: "arrow-downward" as const, bgAtivo: "#E76F51" },
-                { key: "transferencia" as const, label: "Transferências", icon: "swap-horiz" as const, bgAtivo: "#F4A261" },
+                { key: "todas" as const, label: "Todos", icon: "view-list" as const, bgAtivo: novoTema.info },
+                { key: "receita" as const, label: "Receitas", icon: "arrow-upward" as const, bgAtivo: novoTema.success },
+                { key: "despesa" as const, label: "Despesas", icon: "arrow-downward" as const, bgAtivo: novoTema.danger },
+                { key: "transferencia" as const, label: "Transferências", icon: "swap-horiz" as const, bgAtivo: novoTema.warning },
                 { key: "fatura" as const, label: "Faturas", icon: "credit-card" as const, bgAtivo: "#805AD5" },
               ].map((op) => {
                 const isAtivo = op.key === "todas" ? filtrosTipo.length === 0 : filtrosTipo.includes(op.key);
@@ -3332,7 +3332,7 @@ export default function TransacoesScreen() {
                 );
               })}
             </View>
-            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: "#2A9D8F" }]} onPress={() => setModalFiltroTipo(false)}>
+            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: novoTema.success }]} onPress={() => setModalFiltroTipo(false)}>
               <Text style={styles.modalBotaoTexto}>Aplicar</Text>
             </TouchableOpacity>
           </View>
@@ -3345,7 +3345,7 @@ export default function TransacoesScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda, borderWidth: 1, maxHeight: "82%" }]}>
             <View style={styles.filterModalHeader}>
-              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#457B9D1F" }]}><MaterialIcons name="account-balance-wallet" size={21} color="#457B9D" /></View>
+              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#457B9D1F" }]}><MaterialIcons name="account-balance-wallet" size={21} color={novoTema.info} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.filterModalTitle, { color: Cores.textoPrincipal }]}>Contas</Text>
                 <Text style={[styles.filterModalSubtitle, { color: Cores.textoSecundario }]}>Selecione uma ou mais contas.</Text>
@@ -3355,8 +3355,8 @@ export default function TransacoesScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.filterModalScroll} contentContainerStyle={styles.filterModalList} showsVerticalScrollIndicator={false}>
-              <TouchableOpacity style={[styles.filterModalOptionWide, { backgroundColor: filtroContas.length === 0 ? "#457B9D" : Cores.pillFundo, borderColor: filtroContas.length === 0 ? "#457B9D" : Cores.borda }]} onPress={() => { setFiltroContas([]); setPaginaAtual(1); }}>
-                <View style={[styles.filterAccountIcon, { backgroundColor: filtroContas.length === 0 ? "rgba(255,255,255,0.2)" : "#457B9D1F" }]}><MaterialIcons name="select-all" size={18} color={filtroContas.length === 0 ? "#FFF" : "#457B9D"} /></View>
+              <TouchableOpacity style={[styles.filterModalOptionWide, { backgroundColor: filtroContas.length === 0 ? novoTema.info : Cores.pillFundo, borderColor: filtroContas.length === 0 ? novoTema.info : Cores.borda }]} onPress={() => { setFiltroContas([]); setPaginaAtual(1); }}>
+                <View style={[styles.filterAccountIcon, { backgroundColor: filtroContas.length === 0 ? "rgba(255,255,255,0.2)" : "#457B9D1F" }]}><MaterialIcons name="select-all" size={18} color={filtroContas.length === 0 ? "#FFF" : novoTema.info} /></View>
                 <Text style={[styles.filterModalOptionText, { color: filtroContas.length === 0 ? "#FFF" : Cores.textoPrincipal }]}>Todas as contas</Text>
                 <MaterialIcons name={filtroContas.length === 0 ? "check-circle" : "radio-button-unchecked"} size={19} color={filtroContas.length === 0 ? "#FFF" : Cores.textoSecundario} />
               </TouchableOpacity>
@@ -3364,7 +3364,7 @@ export default function TransacoesScreen() {
                 const selecionada = filtroContas.includes(c.id);
                 const estiloConta = getEstiloBanco(c.nome, isDark);
                 return (
-                <TouchableOpacity key={`fc-${c.id}`} style={[styles.filterModalOptionWide, { backgroundColor: selecionada ? "#457B9D" : Cores.pillFundo, borderColor: selecionada ? "#457B9D" : Cores.borda }]} onPress={() => toggleFiltroConta(c.id)}>
+                <TouchableOpacity key={`fc-${c.id}`} style={[styles.filterModalOptionWide, { backgroundColor: selecionada ? novoTema.info : Cores.pillFundo, borderColor: selecionada ? novoTema.info : Cores.borda }]} onPress={() => toggleFiltroConta(c.id)}>
                   <View style={[styles.filterAccountIcon, { backgroundColor: selecionada ? "rgba(255,255,255,0.2)" : estiloConta.bg }]}><MaterialIcons name="account-balance-wallet" size={17} color={selecionada ? "#FFF" : estiloConta.text} /></View>
                   <Text style={[styles.filterModalOptionText, { color: selecionada ? "#FFF" : Cores.textoPrincipal }]} numberOfLines={1}>{c.nome}</Text>
                   <MaterialIcons name={selecionada ? "check-circle" : "radio-button-unchecked"} size={19} color={selecionada ? "#FFF" : Cores.textoSecundario} />
@@ -3372,7 +3372,7 @@ export default function TransacoesScreen() {
                 );
               })}
             </ScrollView>
-            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: "#457B9D" }]} onPress={() => setModalFiltroConta(false)}>
+            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: novoTema.info }]} onPress={() => setModalFiltroConta(false)}>
               <Text style={styles.modalBotaoTexto}>Aplicar</Text>
             </TouchableOpacity>
           </View>
@@ -3385,7 +3385,7 @@ export default function TransacoesScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda, borderWidth: 1, maxHeight: "85%" }]}>
             <View style={styles.filterModalHeader}>
-              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#2A9D8F1F" }]}><MaterialIcons name="label" size={21} color="#2A9D8F" /></View>
+              <View style={[styles.filterModalHeaderIcon, { backgroundColor: "#2A9D8F1F" }]}><MaterialIcons name="label" size={21} color={novoTema.success} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.filterModalTitle, { color: Cores.textoPrincipal }]}>Categorias</Text>
                 <Text style={[styles.filterModalSubtitle, { color: Cores.textoSecundario }]}>Combine categorias para refinar os resultados.</Text>
@@ -3398,10 +3398,10 @@ export default function TransacoesScreen() {
               {/* Todas */}
               <View style={{ marginBottom: 14 }}>
                 <TouchableOpacity
-                  style={[styles.filterModalOptionWide, { backgroundColor: filtroCategorias.length === 0 ? "#2A9D8F" : Cores.pillFundo, borderColor: filtroCategorias.length === 0 ? "#2A9D8F" : Cores.borda }]}
+                  style={[styles.filterModalOptionWide, { backgroundColor: filtroCategorias.length === 0 ? novoTema.success : Cores.pillFundo, borderColor: filtroCategorias.length === 0 ? novoTema.success : Cores.borda }]}
                   onPress={() => { setFiltroCategorias([]); setPaginaAtual(1); }}
                 >
-                  <View style={[styles.filterAccountIcon, { backgroundColor: filtroCategorias.length === 0 ? "rgba(255,255,255,0.2)" : "#2A9D8F1F" }]}><MaterialIcons name="select-all" size={18} color={filtroCategorias.length === 0 ? "#FFF" : "#2A9D8F"} /></View>
+                  <View style={[styles.filterAccountIcon, { backgroundColor: filtroCategorias.length === 0 ? "rgba(255,255,255,0.2)" : "#2A9D8F1F" }]}><MaterialIcons name="select-all" size={18} color={filtroCategorias.length === 0 ? "#FFF" : novoTema.success} /></View>
                   <Text style={[styles.filterModalOptionText, { color: filtroCategorias.length === 0 ? "#FFF" : Cores.textoPrincipal }]}>Todas as categorias</Text>
                   <MaterialIcons name={filtroCategorias.length === 0 ? "check-circle" : "radio-button-unchecked"} size={19} color={filtroCategorias.length === 0 ? "#FFF" : Cores.textoSecundario} />
                 </TouchableOpacity>
@@ -3411,8 +3411,8 @@ export default function TransacoesScreen() {
               {(filtrosTipo.length === 0 || filtrosTipo.includes("receita")) && categoriasReceitaVisiveis.length > 0 && (
                 <>
                   <View style={styles.catSecaoHeader}>
-                    <MaterialIcons name="arrow-upward" size={13} color="#2A9D8F" />
-                    <Text style={[styles.catSecaoTitulo, { color: "#2A9D8F" }]}>Receitas</Text>
+                    <MaterialIcons name="arrow-upward" size={13} color={novoTema.success} />
+                    <Text style={[styles.catSecaoTitulo, { color: novoTema.success }]}>Receitas</Text>
                   </View>
                   <View style={[styles.wrapContainer, { marginBottom: 12 }]}>
                     {categoriasReceitaVisiveis.map((c) => (
@@ -3434,8 +3434,8 @@ export default function TransacoesScreen() {
               {(filtrosTipo.length === 0 || filtrosTipo.includes("despesa") || filtrosTipo.includes("fatura")) && categoriasDespesaVisiveis.length > 0 && (
                 <>
                   <View style={styles.catSecaoHeader}>
-                    <MaterialIcons name="arrow-downward" size={13} color="#E76F51" />
-                    <Text style={[styles.catSecaoTitulo, { color: "#E76F51" }]}>Despesas</Text>
+                    <MaterialIcons name="arrow-downward" size={13} color={novoTema.danger} />
+                    <Text style={[styles.catSecaoTitulo, { color: novoTema.danger }]}>Despesas</Text>
                   </View>
                   <View style={[styles.wrapContainer, { marginBottom: 12 }]}>
                     {categoriasDespesaVisiveis.map((c) => (
@@ -3456,8 +3456,8 @@ export default function TransacoesScreen() {
               {(filtrosTipo.length === 0 || filtrosTipo.some((tipo) => tipo === "receita" || tipo === "despesa" || tipo === "fatura")) && categoriasAmbasVisiveis.length > 0 && (
                 <>
                   <View style={styles.catSecaoHeader}>
-                    <MaterialIcons name="swap-vert" size={13} color="#457B9D" />
-                    <Text style={[styles.catSecaoTitulo, { color: "#457B9D" }]}>Receitas e despesas</Text>
+                    <MaterialIcons name="swap-vert" size={13} color={novoTema.info} />
+                    <Text style={[styles.catSecaoTitulo, { color: novoTema.info }]}>Receitas e despesas</Text>
                   </View>
                   <View style={[styles.wrapContainer, { marginBottom: 12 }]}>
                     {categoriasAmbasVisiveis.map((categoria) => (
@@ -3476,7 +3476,7 @@ export default function TransacoesScreen() {
               )}
             </ScrollView>
 
-            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: "#2A9D8F", marginTop: 12 }]} onPress={() => setModalFiltroCat(false)}>
+            <TouchableOpacity style={[styles.modalBotaoAplicar, { backgroundColor: novoTema.success, marginTop: 12 }]} onPress={() => setModalFiltroCat(false)}>
               <Text style={styles.modalBotaoTexto}>Aplicar</Text>
             </TouchableOpacity>
           </View>

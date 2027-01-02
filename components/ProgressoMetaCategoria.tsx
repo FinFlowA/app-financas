@@ -1,10 +1,7 @@
+import { finFlowTheme } from "../constants/finflow-design";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { largurasDaBarra, type ProgressoDoAlvo } from "../web/src/lib/metas-categorias";
-
-const COR_OK = "#2A9D8F";
-const COR_ALERTA = "#F4A261";
-const COR_ESTOURADO = "#E76F51";
 
 /**
  * Barra do mês da meta (receitas) ou do limite (despesas) de uma categoria:
@@ -12,21 +9,24 @@ const COR_ESTOURADO = "#E76F51";
  * O cálculo é o mesmo do site (web/src/lib/metas-categorias.ts).
  */
 export default function ProgressoMetaCategoria({
+  isDark,
   progresso,
   formatar,
   corTexto,
   corTextoSecundario,
   corTrilho,
 }: {
+  isDark: boolean;
   progresso: ProgressoDoAlvo;
   formatar: (valor: number) => string;
   corTexto: string;
   corTextoSecundario: string;
   corTrilho: string;
 }) {
+  const tema = finFlowTheme(isDark);
   const larguras = largurasDaBarra(progresso);
   const limite = progresso.tipo === "limite";
-  const cor = progresso.situacao === "estourado" ? COR_ESTOURADO : progresso.situacao === "alerta" ? COR_ALERTA : COR_OK;
+  const cor = progresso.situacao === "estourado" ? tema.danger : progresso.situacao === "alerta" ? tema.warning : tema.success;
   const percentual = Math.round(progresso.percentual);
   const situacao = limite
     ? progresso.situacao === "estourado"
@@ -54,9 +54,9 @@ export default function ProgressoMetaCategoria({
       </View>
       <View style={[estilos.trilho, { backgroundColor: corTrilho }]}>
         <View style={{ width: `${larguras.realizado}%`, backgroundColor: cor }} />
-        <View style={{ width: `${larguras.agendado}%`, backgroundColor: cor, opacity: 0.35 }} />
+        <View style={{ width: `${larguras.agendado}%`, backgroundColor: cor, opacity: isDark ? 0.35 : 0.82 }} />
       </View>
-      <Text style={[estilos.situacao, { color: progresso.situacao === "estourado" ? COR_ESTOURADO : corTextoSecundario }]}>
+      <Text style={[estilos.situacao, { color: progresso.situacao === "estourado" ? tema.danger : corTextoSecundario }]}>
         {situacao}{agendado}
       </Text>
     </View>

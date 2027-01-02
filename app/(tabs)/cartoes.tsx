@@ -79,9 +79,9 @@ import {
   reverseInvoicePayment,
 } from "../../lib/invoice-operations";
 import {
-  FinFlowColors,
   FinFlowRadius,
   FinFlowShadow,
+  visualAccent,
   finFlowTheme,
 } from "../../constants/finflow-design";
 import {
@@ -1018,7 +1018,7 @@ export default function CartoesScreen() {
               return (
                 <TouchableOpacity
                   key={c.id}
-                  style={[estilos.cartaoCard, { backgroundColor: c.cor, opacity: bloqueado ? 0.55 : 1 }]}
+                  style={[estilos.cartaoCard, { backgroundColor: visualAccent(c.cor, isDark), opacity: bloqueado ? 0.55 : 1 }]}
                   onPress={() => {
                     if (bloqueado) return;
                     setCartaoAberto(c);
@@ -1043,7 +1043,7 @@ export default function CartoesScreen() {
                     <Text style={[estilos.cartaoFaturaLabel, { marginTop: 4 }]}>Bloqueado — faça upgrade</Text>
                   ) : (
                     <>
-                      <Text style={estilos.cartaoFaturaLabel}>
+                      <Text style={[estilos.cartaoFaturaLabel, !isDark && { color: "#FFF" }]}>
                         {faturaCard.atualPaga
                           ? "Fatura atual paga · próxima fatura"
                           : faturaCard.proxima ? "Próxima fatura" : "Fatura atual"}
@@ -1051,11 +1051,11 @@ export default function CartoesScreen() {
                       <Text style={estilos.cartaoFatura}>{fmtReais(faturaCard.total)}</Text>
                       <View style={estilos.cartaoRodape}>
                         <View style={estilos.cartaoRodapeCol}>
-                          <Text style={estilos.cartaoRodapeLabel}>Limite disponível</Text>
+                          <Text style={[estilos.cartaoRodapeLabel, !isDark && { color: "#FFF" }]}>Limite disponível</Text>
                           <Text style={estilos.cartaoLimite}>{fmtReais(disponivel)}</Text>
                         </View>
                         <View style={[estilos.cartaoRodapeCol, { alignItems: "flex-end" }]}>
-                          <Text style={estilos.cartaoRodapeLabel}>Vencimento</Text>
+                          <Text style={[estilos.cartaoRodapeLabel, !isDark && { color: "#FFF" }]}>Vencimento</Text>
                           <Text style={estilos.cartaoVenc}>{faturaCard.vencimento}</Text>
                         </View>
                       </View>
@@ -1119,7 +1119,7 @@ export default function CartoesScreen() {
                   </View>
                   <View>
                     <Text style={[estilos.faturaCartaoNome, { color: Cores.texto }]}>{cartaoAberto.nome}</Text>
-                    <Text style={[estilos.faturaTotal, { color: totalFaturaAtiva > 0 ? FinFlowColors.red : Cores.primary }]}>
+                    <Text style={[estilos.faturaTotal, { color: totalFaturaAtiva > 0 ? novoTema.error : Cores.primary }]}>
                       {fmtReais(totalFaturaAtiva)}
                     </Text>
                     {(statusFaturaAtiva === "paid" || statusFaturaAtiva === "zero") && (
@@ -1150,7 +1150,7 @@ export default function CartoesScreen() {
                       estilos.progressoBar,
                       {
                         width: `${pctUsado}%` as any,
-                        backgroundColor: pctUsado >= 90 ? FinFlowColors.red : pctUsado >= 70 ? FinFlowColors.orange : Cores.primary,
+                        backgroundColor: pctUsado >= 90 ? novoTema.error : pctUsado >= 70 ? novoTema.notice : Cores.primary,
                       },
                     ]}
                   />
@@ -1180,7 +1180,7 @@ export default function CartoesScreen() {
               {/* Ações */}
               <View style={estilos.acoesRow}>
                 <TouchableOpacity
-                  style={[estilos.acaoBtn, { backgroundColor: FinFlowColors.blue }]}
+                  style={[estilos.acaoBtn, { backgroundColor: novoTema.link }]}
                   onPress={() => setModalNovaCompra(true)}
                 >
                   <MaterialIcons name="add-shopping-cart" size={16} color="#FFF" />
@@ -1196,7 +1196,7 @@ export default function CartoesScreen() {
                   </TouchableOpacity>
                 ) : itensFatura.some(i => i.pago) ? (
                   <TouchableOpacity
-                    style={[estilos.acaoBtn, { backgroundColor: "#F59E0B" }]}
+                    style={[estilos.acaoBtn, { backgroundColor: novoTema.pending }]}
                     onPress={() => estornarFatura(cartaoAberto.id, mesFaturaAtivo)}
                   >
                     <MaterialIcons name="undo" size={16} color="#FFF" />
@@ -1224,11 +1224,11 @@ export default function CartoesScreen() {
                         activeOpacity={0.7}
                       >
                         <View style={estilos.itemFaturaLeft}>
-                          <View style={[estilos.itemStatus, { backgroundColor: item.pago ? `${Cores.primary}1F` : `${FinFlowColors.red}1F` }]}>
+                          <View style={[estilos.itemStatus, { backgroundColor: item.pago ? `${Cores.primary}1F` : `${novoTema.error}1F` }]}>
                             <MaterialIcons
                               name={item.pago ? "check-circle" : "radio-button-unchecked"}
                               size={14}
-                              color={item.pago ? Cores.primary : FinFlowColors.red}
+                              color={item.pago ? Cores.primary : novoTema.error}
                             />
                           </View>
                           <View style={{ flex: 1 }}>
@@ -1241,7 +1241,7 @@ export default function CartoesScreen() {
                             </Text>
                           </View>
                         </View>
-                        <Text style={[estilos.itemValor, { color: item.pago ? Cores.secundario : "#E76F51" }]}>
+                        <Text style={[estilos.itemValor, { color: item.pago ? Cores.secundario : novoTema.danger }]}>
                           {fmtReais(item.valor)}
                         </Text>
                       </TouchableOpacity>
@@ -1286,7 +1286,7 @@ export default function CartoesScreen() {
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Nome do Cartão</Text>
               <TextInput
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                 placeholder="Ex: Nubank, Itaú, Bradesco"
                 placeholderTextColor={Cores.secundario}
                 value={nomeCartao}
@@ -1295,7 +1295,7 @@ export default function CartoesScreen() {
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Limite (R$)</Text>
               <TextInput
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                 placeholder="R$ 0,00"
                 placeholderTextColor={Cores.secundario}
                 value={limiteCartao}
@@ -1307,7 +1307,7 @@ export default function CartoesScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>Dia de Vencimento</Text>
                   <TextInput
-                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                     placeholder="Ex: 10"
                     placeholderTextColor={Cores.secundario}
                     value={diaVencimento}
@@ -1320,7 +1320,7 @@ export default function CartoesScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>Dia de Fechamento</Text>
                   <TextInput
-                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                     placeholder="Ex: 3"
                     placeholderTextColor={Cores.secundario}
                     value={diaFechamento}
@@ -1388,8 +1388,8 @@ export default function CartoesScreen() {
               >
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
-                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${FinFlowColors.blue}1A` }]}>
-                    <MaterialIcons name="add-shopping-cart" size={22} color={FinFlowColors.blue} />
+                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${novoTema.link}1A` }]}>
+                    <MaterialIcons name="add-shopping-cart" size={22} color={novoTema.link} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Nova compra</Text>
@@ -1402,7 +1402,7 @@ export default function CartoesScreen() {
               </View>
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Tipo da compra</Text>
-              <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 {([
                   ["unica", "Única"],
                   ["parcelada", "Parcelada"],
@@ -1410,7 +1410,7 @@ export default function CartoesScreen() {
                 ] as const).map(([tipo, label]) => (
                   <TouchableOpacity
                     key={tipo}
-                    style={[estilos.tipoCompraBtn, tipoCompra === tipo && { backgroundColor: FinFlowColors.blue }]}
+                    style={[estilos.tipoCompraBtn, tipoCompra === tipo && { backgroundColor: novoTema.link }]}
                     onPress={() => {
                       setTipoCompra(tipo);
                       if (tipo === "parcelada" && Number(parcelasCompra) < 2) setParcelasCompra("2");
@@ -1429,9 +1429,9 @@ export default function CartoesScreen() {
               {tipoCompra === "parcelada" && (
                 <>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>O valor informado representa</Text>
-                  <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+                  <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                     {(["total", "parcela"] as const).map((modo) => (
-                      <TouchableOpacity key={modo} style={[estilos.tipoCompraBtn, modoValorParcelado === modo && { backgroundColor: FinFlowColors.blue }]} onPress={() => setModoValorParcelado(modo)}>
+                      <TouchableOpacity key={modo} style={[estilos.tipoCompraBtn, modoValorParcelado === modo && { backgroundColor: novoTema.link }]} onPress={() => setModoValorParcelado(modo)}>
                         <Text style={{ color: modoValorParcelado === modo ? "#FFF" : Cores.secundario, fontSize: 12, fontWeight: "700" }}>{modo === "total" ? "Valor total" : "Valor da parcela"}</Text>
                       </TouchableOpacity>
                     ))}
@@ -1441,7 +1441,7 @@ export default function CartoesScreen() {
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Descrição</Text>
               <TextInput
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                 placeholder="Ex: Compra no Mercado"
                 placeholderTextColor={Cores.secundario}
                 value={descCompra}
@@ -1452,7 +1452,7 @@ export default function CartoesScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>{tipoCompra === "parcelada" && modoValorParcelado === "parcela" ? "Valor da Parcela (R$)" : "Valor Total (R$)"}</Text>
                   <TextInput
-                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                    style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                     placeholder="Ex: 120,00"
                     placeholderTextColor={Cores.secundario}
                     value={valorCompra}
@@ -1465,7 +1465,7 @@ export default function CartoesScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.label, { color: Cores.secundario }]}>Parcelas</Text>
                     <TextInput
-                      style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                      style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                       placeholder="Ex: 3"
                       placeholderTextColor={Cores.secundario}
                       value={parcelasCompra}
@@ -1506,11 +1506,11 @@ export default function CartoesScreen() {
                 tipo="despesa"
                 valor={fornecedorCompra}
                 onMudar={setFornecedorCompra}
-                cores={{ texto: Cores.texto, textoSecundario: Cores.secundario, borda: Cores.borda, fundo: Cores.input, cartao: Cores.card }}
+                cores={{ texto: Cores.texto, textoSecundario: Cores.secundario, borda: novoTema.fieldBorder, fundo: Cores.input, cartao: Cores.card }}
               />
               <Text style={[estilos.label, { color: Cores.secundario }]}>Data da Compra</Text>
               <TouchableOpacity
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder }]}
                 onPress={() => setMostrarDataPicker(true)}
               >
                 <Text style={{ color: Cores.texto }}>
@@ -1593,7 +1593,7 @@ export default function CartoesScreen() {
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Valor pago (R$)</Text>
               <TextInput
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                 value={valorPagamento}
                 onChangeText={(texto) => {
                   setValorPagamento(formatarEntradaMoeda(texto));
@@ -1610,7 +1610,7 @@ export default function CartoesScreen() {
               {contas.map((conta) => (
                 <TouchableOpacity
                   key={conta.id}
-                  style={[estilos.contaOpcao, { borderColor: contaPagamentoId === conta.id ? Cores.primary : Cores.borda, backgroundColor: contaPagamentoId === conta.id ? Cores.primarySoft : Cores.pillFundo }]}
+                  style={[estilos.contaOpcao, { borderColor: contaPagamentoId === conta.id ? Cores.primary : novoTema.fieldBorder, backgroundColor: contaPagamentoId === conta.id ? Cores.primarySoft : Cores.pillFundo }]}
                   onPress={() => {
                     setContaPagamentoId(conta.id);
                     pagamentoRequestIdRef.current = createInvoiceOperationRequestId();
@@ -1647,8 +1647,8 @@ export default function CartoesScreen() {
             <View style={[estilos.modalFaturaContent, { backgroundColor: Cores.card }]}>
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
-                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                    <MaterialIcons name="call-split" size={22} color={FinFlowColors.orange} />
+                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${novoTema.notice}1A` }]}>
+                    <MaterialIcons name="call-split" size={22} color={novoTema.notice} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Pagamento parcial</Text>
@@ -1659,14 +1659,14 @@ export default function CartoesScreen() {
                   <MaterialIcons name="close" size={24} color={Cores.secundario} />
                 </TouchableOpacity>
               </View>
-              <View style={[estilos.resumoPagamento, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[estilos.resumoPagamento, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 <Text style={[estilos.resumoPagamentoTexto, { color: Cores.secundario }]}>Valor informado</Text>
                 <Text style={[estilos.resumoPagamentoValor, { color: Cores.texto }]}>{fmtReais(valorDaEntradaMoeda(valorPagamento))}</Text>
                 <Text style={[estilos.resumoPagamentoTexto, { color: Cores.secundario }]}>de {fmtReais(calcularTotalFatura(cartaoAberto.id, mesPagamento))}</Text>
               </View>
-              <TouchableOpacity style={[estilos.opcaoAcaoCard, { borderColor: Cores.borda, backgroundColor: Cores.pillFundo }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => registrarPagamentoMenor(false)} disabled={loadingPagamento}>
-                <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.blue}1A` }]}>
-                  <MaterialIcons name="payments" size={20} color={FinFlowColors.blue} />
+              <TouchableOpacity style={[estilos.opcaoAcaoCard, { borderColor: novoTema.fieldBorder, backgroundColor: Cores.pillFundo }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => registrarPagamentoMenor(false)} disabled={loadingPagamento}>
+                <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.link}1A` }]}>
+                  <MaterialIcons name="payments" size={20} color={novoTema.link} />
                 </View>
                 <View style={estilos.opcaoTexto}>
                   <Text style={[estilos.opcaoTitulo, { color: Cores.texto }]}>Manter fatura em aberto</Text>
@@ -1674,15 +1674,15 @@ export default function CartoesScreen() {
                 </View>
                 <MaterialIcons name="chevron-right" size={22} color={Cores.secundario} />
               </TouchableOpacity>
-              <TouchableOpacity style={[estilos.opcaoAcaoCard, { borderColor: `${FinFlowColors.orange}66`, backgroundColor: Cores.pillFundo }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => { setModalPagamentoParcial(false); setModalJuros(true); }} disabled={loadingPagamento}>
-                <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                  <MaterialIcons name="event-repeat" size={20} color={FinFlowColors.orange} />
+              <TouchableOpacity style={[estilos.opcaoAcaoCard, { borderColor: `${novoTema.notice}66`, backgroundColor: Cores.pillFundo }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => { setModalPagamentoParcial(false); setModalJuros(true); }} disabled={loadingPagamento}>
+                <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.notice}1A` }]}>
+                  <MaterialIcons name="event-repeat" size={20} color={novoTema.notice} />
                 </View>
                 <View style={estilos.opcaoTexto}>
                   <Text style={[estilos.opcaoTitulo, { color: Cores.texto }]}>Levar para a próxima fatura</Text>
                   <Text style={[estilos.opcaoDescricao, { color: Cores.secundario }]}>Transfere o saldo restante e permite informar juros.</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={22} color={FinFlowColors.orange} />
+                <MaterialIcons name="chevron-right" size={22} color={novoTema.notice} />
               </TouchableOpacity>
               <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.pillFundo, marginTop: 4, flex: 0 }]} onPress={() => setModalPagamentoParcial(false)}>
                 <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Voltar</Text>
@@ -1701,8 +1701,8 @@ export default function CartoesScreen() {
             <View style={[estilos.modalFaturaContent, { backgroundColor: Cores.card }]}>
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
-                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                    <MaterialIcons name="percent" size={22} color={FinFlowColors.orange} />
+                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${novoTema.notice}1A` }]}>
+                    <MaterialIcons name="percent" size={22} color={novoTema.notice} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Juros do saldo</Text>
@@ -1716,7 +1716,7 @@ export default function CartoesScreen() {
               <Text style={[estilos.dialogoTexto, { color: Cores.secundario }]}>
                 Informe os juros cobrados pelo banco. Este campo é opcional e pode ficar zerado.
               </Text>
-              <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 {(["valor", "percentual"] as const).map((tipo) => (
                   <TouchableOpacity
                     key={tipo}
@@ -1734,7 +1734,7 @@ export default function CartoesScreen() {
               </View>
               <Text style={[estilos.label, { color: Cores.secundario }]}>{tipoJuros === "valor" ? "Valor dos juros (R$)" : "Percentual dos juros (%)"}</Text>
               <TextInput
-                style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]}
+                style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]}
                 value={valorJuros}
                 onChangeText={(texto) => {
                   setValorJuros(tipoJuros === "valor" ? formatarEntradaMoeda(texto) : texto.replace(/[^0-9,]/g, ""));
@@ -1786,20 +1786,20 @@ export default function CartoesScreen() {
               </View>
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Nome do Cartão</Text>
-              <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]} placeholder="Ex: Nubank" placeholderTextColor={Cores.secundario} value={editNome} onChangeText={setEditNome} />
+              <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]} placeholder="Ex: Nubank" placeholderTextColor={Cores.secundario} value={editNome} onChangeText={setEditNome} />
 
               <Text style={[estilos.label, { color: Cores.secundario }]}>Limite (R$)</Text>
-              <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]} placeholder="R$ 0,00" placeholderTextColor={Cores.secundario} value={editLimite} onChangeText={(texto) => setEditLimite(formatarEntradaMoeda(texto))} keyboardType="decimal-pad" />
+              <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]} placeholder="R$ 0,00" placeholderTextColor={Cores.secundario} value={editLimite} onChangeText={(texto) => setEditLimite(formatarEntradaMoeda(texto))} keyboardType="decimal-pad" />
 
               <View style={estilos.doisCampos}>
                 <View style={{ flex: 1 }}>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>Dia Vencimento</Text>
-                  <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]} value={editVenc} onChangeText={setEditVenc} keyboardType="number-pad" maxLength={2} />
+                  <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]} value={editVenc} onChangeText={setEditVenc} keyboardType="number-pad" maxLength={2} />
                 </View>
                 <View style={{ width: 12 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={[estilos.label, { color: Cores.secundario }]}>Dia Fechamento</Text>
-                  <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: Cores.borda, color: Cores.texto }]} value={editFecha} onChangeText={setEditFecha} keyboardType="number-pad" maxLength={2} />
+                  <TextInput style={[estilos.input, { backgroundColor: Cores.input, borderColor: novoTema.fieldBorder, color: Cores.texto }]} value={editFecha} onChangeText={setEditFecha} keyboardType="number-pad" maxLength={2} />
                 </View>
               </View>
 
@@ -1849,11 +1849,11 @@ export default function CartoesScreen() {
               </View>
 
               <TouchableOpacity
-                style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}
+                style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}
                 onPress={() => { setModalOpcoesCartao(null); abrirEditarCartao(modalOpcoesCartao); }}
               >
-                <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.blue}1A` }]}>
-                  <MaterialIcons name="edit" size={20} color={FinFlowColors.blue} />
+                <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.link}1A` }]}>
+                  <MaterialIcons name="edit" size={20} color={novoTema.link} />
                 </View>
                 <View style={estilos.opcaoTexto}>
                   <Text style={[estilos.opcaoTitulo, { color: Cores.texto }]}>Editar cartão</Text>
@@ -1864,31 +1864,31 @@ export default function CartoesScreen() {
 
               {itens.some(i => i.cartao_id === modalOpcoesCartao.id) ? (
                 <TouchableOpacity
-                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${FinFlowColors.orange}66` }]}
+                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${novoTema.notice}66` }]}
                   onPress={() => arquivarCartaoConfirm(modalOpcoesCartao)}
                 >
-                  <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                    <MaterialIcons name="archive" size={20} color={FinFlowColors.orange} />
+                  <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.notice}1A` }]}>
+                    <MaterialIcons name="archive" size={20} color={novoTema.notice} />
                   </View>
                   <View style={estilos.opcaoTexto}>
                     <Text style={[estilos.opcaoTitulo, { color: Cores.texto }]}>Arquivar cartão</Text>
                     <Text style={[estilos.opcaoDescricao, { color: Cores.secundario }]}>Oculta o cartão e preserva o histórico.</Text>
                   </View>
-                  <MaterialIcons name="chevron-right" size={22} color={FinFlowColors.orange} />
+                  <MaterialIcons name="chevron-right" size={22} color={novoTema.notice} />
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${FinFlowColors.red}66` }]}
+                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${novoTema.error}66` }]}
                   onPress={() => deletarCartaoConfirm(modalOpcoesCartao)}
                 >
-                  <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.red}1A` }]}>
-                    <MaterialIcons name="delete-outline" size={20} color={FinFlowColors.red} />
+                  <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.error}1A` }]}>
+                    <MaterialIcons name="delete-outline" size={20} color={novoTema.error} />
                   </View>
                   <View style={estilos.opcaoTexto}>
-                    <Text style={[estilos.opcaoTitulo, { color: FinFlowColors.red }]}>Excluir cartão</Text>
+                    <Text style={[estilos.opcaoTitulo, { color: novoTema.error }]}>Excluir cartão</Text>
                     <Text style={[estilos.opcaoDescricao, { color: Cores.secundario }]}>Remove definitivamente este cartão vazio.</Text>
                   </View>
-                  <MaterialIcons name="chevron-right" size={22} color={FinFlowColors.red} />
+                  <MaterialIcons name="chevron-right" size={22} color={novoTema.error} />
                 </TouchableOpacity>
               )}
 
@@ -1910,8 +1910,8 @@ export default function CartoesScreen() {
             <View style={[estilos.modalFaturaContent, { backgroundColor: Cores.card }]}>
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
-                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${FinFlowColors.red}1A` }]}>
-                    <MaterialIcons name="delete-outline" size={22} color={FinFlowColors.red} />
+                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${novoTema.error}1A` }]}>
+                    <MaterialIcons name="delete-outline" size={22} color={novoTema.error} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Excluir compra</Text>
@@ -1922,32 +1922,32 @@ export default function CartoesScreen() {
                   <MaterialIcons name="close" size={24} color={Cores.secundario} />
                 </TouchableOpacity>
               </View>
-              <View style={[estilos.itemConfirmacao, { backgroundColor: Cores.pillFundo, borderColor: Cores.borda }]}>
+              <View style={[estilos.itemConfirmacao, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                 <MaterialIcons name="shopping-bag" size={19} color={Cores.secundario} />
                 <Text style={[estilos.itemConfirmacaoTexto, { color: Cores.texto }]} numberOfLines={2}>{modalExcluirItem.descricao}</Text>
               </View>
 
               {(modalExcluirItem.total_parcelas > 1 || modalExcluirItem.descricao.endsWith("(Fixa)")) && (
                 <TouchableOpacity
-                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${FinFlowColors.orange}66` }]}
+                  style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${novoTema.notice}66` }]}
                   onPress={async () => {
                     setModalExcluirItem(null);
                     await executarExclusao([modalExcluirItem.id]);
                   }}
                 >
-                  <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                    <MaterialIcons name="event" size={20} color={FinFlowColors.orange} />
+                  <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.notice}1A` }]}>
+                    <MaterialIcons name="event" size={20} color={novoTema.notice} />
                   </View>
                   <View style={estilos.opcaoTexto}>
                     <Text style={[estilos.opcaoTitulo, { color: Cores.texto }]}>{modalExcluirItem.total_parcelas > 1 ? `Excluir só esta (${modalExcluirItem.parcela_atual}/${modalExcluirItem.total_parcelas})` : "Excluir somente este mês"}</Text>
                     <Text style={[estilos.opcaoDescricao, { color: Cores.secundario }]}>As demais cobranças serão preservadas.</Text>
                   </View>
-                  <MaterialIcons name="chevron-right" size={22} color={FinFlowColors.orange} />
+                  <MaterialIcons name="chevron-right" size={22} color={novoTema.notice} />
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${FinFlowColors.red}66` }]}
+                style={[estilos.opcaoAcaoCard, { backgroundColor: Cores.pillFundo, borderColor: `${novoTema.error}66` }]}
                 onPress={async () => {
                   const item = modalExcluirItem;
                   setModalExcluirItem(null);
@@ -1963,14 +1963,14 @@ export default function CartoesScreen() {
                   }
                 }}
               >
-                <View style={[estilos.opcaoIcone, { backgroundColor: `${FinFlowColors.red}1A` }]}>
-                  <MaterialIcons name="delete-forever" size={20} color={FinFlowColors.red} />
+                <View style={[estilos.opcaoIcone, { backgroundColor: `${novoTema.error}1A` }]}>
+                  <MaterialIcons name="delete-forever" size={20} color={novoTema.error} />
                 </View>
                 <View style={estilos.opcaoTexto}>
-                  <Text style={[estilos.opcaoTitulo, { color: FinFlowColors.red }]}>{modalExcluirItem.descricao.endsWith("(Fixa)") ? "Excluir todos os meses" : modalExcluirItem.total_parcelas > 1 ? "Excluir todas as parcelas" : "Excluir compra"}</Text>
+                  <Text style={[estilos.opcaoTitulo, { color: novoTema.error }]}>{modalExcluirItem.descricao.endsWith("(Fixa)") ? "Excluir todos os meses" : modalExcluirItem.total_parcelas > 1 ? "Excluir todas as parcelas" : "Excluir compra"}</Text>
                   <Text style={[estilos.opcaoDescricao, { color: Cores.secundario }]}>Esta opção não poderá ser desfeita.</Text>
                 </View>
-                <MaterialIcons name="chevron-right" size={22} color={FinFlowColors.red} />
+                <MaterialIcons name="chevron-right" size={22} color={novoTema.error} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1990,8 +1990,8 @@ export default function CartoesScreen() {
             <View style={[estilos.modalFaturaContent, { backgroundColor: Cores.card }]}>
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
-                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${FinFlowColors.orange}1A` }]}>
-                    <MaterialIcons name="undo" size={22} color={FinFlowColors.orange} />
+                  <View style={[estilos.modalHeaderIcon, { backgroundColor: `${novoTema.notice}1A` }]}>
+                    <MaterialIcons name="undo" size={22} color={novoTema.notice} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Estornar pagamento</Text>
@@ -2002,15 +2002,15 @@ export default function CartoesScreen() {
                   <MaterialIcons name="close" size={24} color={Cores.secundario} />
                 </TouchableOpacity>
               </View>
-              <View style={[estilos.avisoCard, { backgroundColor: `${FinFlowColors.orange}12`, borderColor: `${FinFlowColors.orange}55` }]}>
-                <MaterialIcons name="info-outline" size={20} color={FinFlowColors.orange} />
+              <View style={[estilos.avisoCard, { backgroundColor: `${novoTema.notice}12`, borderColor: `${novoTema.notice}55` }]}>
+                <MaterialIcons name="info-outline" size={20} color={novoTema.notice} />
                 <Text style={[estilos.avisoCardTexto, { color: Cores.secundario }]}>O pagamento mais recente da fatura de <Text style={{ color: Cores.texto, fontWeight: "800" }}>{formatarMes(estornoPendente.mes)}</Text> será estornado. Se houver pagamentos anteriores, eles continuarão registrados e poderão ser estornados individualmente no Histórico.</Text>
               </View>
               <View style={estilos.modalBtns}>
                 <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setEstornoPendente(null)} disabled={loadingEstorno}>
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: FinFlowColors.orange }, loadingEstorno && estilos.botaoDesabilitado]} onPress={confirmarEstornoFatura} disabled={loadingEstorno}>
+                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.notice }, loadingEstorno && estilos.botaoDesabilitado]} onPress={confirmarEstornoFatura} disabled={loadingEstorno}>
                   <MaterialIcons name="undo" size={18} color="#FFF" />
                   <Text style={[estilos.modalBtnText, { color: "#FFF" }]}>{loadingEstorno ? "Estornando..." : "Estornar"}</Text>
                 </TouchableOpacity>
