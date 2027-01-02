@@ -1,3 +1,4 @@
+import { finFlowTheme } from "../constants/finflow-design";
 import React, { useMemo, useRef, useState } from "react";
 import { PanResponder, StyleSheet, Text, View } from "react-native";
 
@@ -68,7 +69,7 @@ export default function ColorPalettePicker({ value, onChange, dark = false }: Pr
       <View style={[styles.result, { backgroundColor: dark ? "#252525" : "#F4F4F4" }]}>
         <View style={[styles.swatch, { backgroundColor: value }]} />
         <Text style={{ color: dark ? "#FFF" : "#27313A", fontWeight: "700" }}>Cor escolhida</Text>
-        <Text style={{ color: dark ? "#AAA" : "#68727D", marginLeft: "auto", fontSize: 12 }}>Deslize na paleta</Text>
+        <Text style={{ color: finFlowTheme(dark).textMuted, marginLeft: "auto", fontSize: 12 }}>Deslize na paleta</Text>
       </View>
     </View>
   );

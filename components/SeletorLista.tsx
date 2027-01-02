@@ -107,7 +107,7 @@ export default function SeletorLista({
     if (opcao.cor && !opcao.icone) return <View style={[styles.bolinha, { backgroundColor: opcao.cor }]} />;
     if (opcao.cor && opcao.icone) {
       return (
-        <View style={[styles.iconeRedondo, { backgroundColor: visualAccent(opcao.cor, dark) }]}>
+        <View style={[styles.iconeRedondo, { backgroundColor: visualAccent(opcao.cor, dark, "fill") }]}>
           <MaterialIcons name={opcao.icone as never} size={12} color="#FFF" />
         </View>
       );

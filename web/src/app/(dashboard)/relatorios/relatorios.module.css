@@ -304,8 +304,8 @@
 .monthPickerGrid button[data-active="true"],
 .yearPickerGrid button[data-active="true"] {
   border-color: var(--ff-primary);
-  background: var(--ff-primary);
-  color: #fff;
+  background: var(--ff-action-primary);
+  color: var(--ff-on-action);
 }
 
 .accountsFilter {

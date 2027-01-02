@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import SignOutButton from "./sign-out-button";
 import FloatingCalculator from "@/components/layout/floating-calculator";
-import { ThemeInitializer } from "@/components/layout/display-controls";
 import BrandLogo from "@/components/layout/brand-logo";
 import DashboardNav, { MobileDashboardNav } from "@/components/layout/dashboard-nav";
 import RouteFrame from "@/components/layout/route-frame";
@@ -9,7 +8,7 @@ import ProfileAndTutorial from "@/components/onboarding/profile-and-tutorial";
 import CategoryBootstrap from "@/components/onboarding/category-bootstrap";
 import FinancialNotificationLoader from "@/components/notifications/financial-notification-loader";
 import PartnershipNotificationPopup, { type PartnershipNotification } from "@/components/notifications/partnership-notification-popup";
-import ContextualHelp from "@/components/layout/contextual-help";
+import ContextualHelp, { MobileHelpButton } from "@/components/layout/contextual-help";
 import { LEGAL_DOCUMENT_VERSION } from "@/lib/auth/constants";
 import { ageFromIsoDate } from "@/lib/auth/validation";
 import { profileImageUrl } from "@/lib/auth/profile";
@@ -63,7 +62,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="ff-app-shell">
       <a href="#conteudo-principal" className="ff-skip-link">Pular para o conteúdo</a>
-      <ThemeInitializer />
       <aside className="ff-sidebar">
         <BrandLogo priority className="ff-sidebar__brand" />
 
@@ -84,13 +82,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       <div className="ff-app-content">
         <header className="ff-mobile-header">
-          <BrandLogo priority />
+          <div className="@container flex min-w-[39px] flex-1">
+            <BrandLogo priority className="@max-[130px]:[&>span+span]:hidden!" />
+          </div>
           <SpaceSwitcher compacto atual={espacoValor} empresas={espacos.empresas} disponivel={espacos.disponivel} />
+          <MobileHelpButton />
         </header>
-        <main id="conteudo-principal" className="ff-main-shell"><RouteFrame>{children}</RouteFrame></main>
+        <main id="conteudo-principal" className="ff-main-shell">
+          <RouteFrame>{children}</RouteFrame>
+          <ContextualHelp />
+        </main>
       </div>
       <MobileDashboardNav empresaAberta={espacoValor !== "pessoal"} />
-      <ContextualHelp />
       <ProfileAndTutorial missingBirth={missingBirth} missingTerms={missingTerms} tutorialPending={tutorialPending} />
       {typeof data?.claims.sub === "string" && <CategoryBootstrap userId={data.claims.sub} initialized={categoriesInitialized} />}
       {typeof data?.claims.sub === "string" && <FinancialNotificationLoader userId={data.claims.sub} />}

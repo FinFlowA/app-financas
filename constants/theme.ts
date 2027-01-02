@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { finFlowTheme } from './finflow-design';
 
 const light = finFlowTheme(false);
+const dark = finFlowTheme(true);
 const tintColorLight = light.primary;
 const tintColorDark = '#fff';
 
@@ -23,8 +24,8 @@ export const Colors = {
     text: '#ECEDEE',
     background: '#151718',
     tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
+    icon: dark.textMuted,
+    tabIconDefault: dark.textMuted,
     tabIconSelected: tintColorDark,
   },
 };

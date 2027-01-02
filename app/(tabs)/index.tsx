@@ -22,7 +22,7 @@ import {
 } from "react-native";
 import Modal, { useFinFlowNavigation } from "../../components/FinFlowScreen";
 import FinFlowPopup from "../../components/FinFlowPopup";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IS_LOCAL_DEMO, supabase } from "../../lib/supabase";
 import { fetchAllRows } from "../../lib/supabase-pagination";
@@ -34,7 +34,7 @@ import { fmtReais, formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/u
 import { progressoDasCategorias, valorDoAlvo } from "../../web/src/lib/metas-categorias";
 import ProgressoMetaCategoria from "../../components/ProgressoMetaCategoria";
 import { limiteUsadoDoCartao } from "../../lib/lembretes-vencimento";
-import { FinFlowRadius, FinFlowShadow, visualAccent, finFlowTheme } from "../../constants/finflow-design";
+import { FinFlowColors, tabContentPadding, FinFlowRadius, FinFlowShadow, visualAccent, finFlowTheme } from "../../constants/finflow-design";
 import Button from "../../components/FinFlowButton";
 import { randomUuidCompat } from "../../lib/optional-native-modules";
 import {
@@ -225,10 +225,11 @@ const mesesEmPortugues = [
 
 // Gráfico de barras horizontais por categoria; tocar numa linha abre o detalhe dela.
 const BarChartCategorias = React.memo(function BarChartCategorias({ dados, total, isDark, valoresVisiveis, onSelecionar }: { dados: DadoDistribuicaoCategoria[]; total: number; isDark: boolean; valoresVisiveis: boolean; onSelecionar?: (chave: string) => void }) {
+  const tema = finFlowTheme(isDark);
   if (total === 0 || dados.length === 0) return (
     <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 20 }}>
-      <MaterialIcons name="bar-chart" size={32} color={isDark ? "#333" : finFlowTheme(false).textMuted} />
-      <Text style={{ color: isDark ? "#555" : finFlowTheme(false).textMuted, fontSize: 12, marginTop: 6 }}>Nenhuma transação neste mês</Text>
+      <MaterialIcons name="bar-chart" size={32} color={tema.textMuted} />
+      <Text style={{ color: tema.textMuted, fontSize: 12, marginTop: 6 }}>Nenhuma transação neste mês</Text>
     </View>
   );
   return (
@@ -250,18 +251,18 @@ const BarChartCategorias = React.memo(function BarChartCategorias({ dados, total
                 <View style={{ width: 25, height: 25, borderRadius: 8, backgroundColor: `${item.cor}26`, marginRight: 7, alignItems: "center", justifyContent: "center" }}>
                   <MaterialIcons name={(item.icone || "label") as any} size={15} color={visualAccent(item.cor, isDark)} />
                 </View>
-                <Text style={{ flex: 1, fontSize: 12, color: isDark ? "#AAA" : "#555" }} numberOfLines={1}>{item.nome}</Text>
+                <Text style={{ flex: 1, fontSize: 12, color: tema.textMuted }} numberOfLines={1}>{item.nome}</Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <View style={{ alignItems: "flex-end" }}>
                   <Text style={{ fontSize: 12, fontWeight: "bold", color: isDark ? "#FFF" : "#222" }}>
                     {pct.toFixed(0)}%
                   </Text>
-                  <Text style={{ fontSize: 10, color: isDark ? "#AAA" : "#666" }}>
+                  <Text style={{ fontSize: 10, color: tema.textMuted }}>
                     {valoresVisiveis ? fmtReais(item.valor) : "R$ ••••••"}
                   </Text>
                 </View>
-                {onSelecionar && <MaterialIcons name="chevron-right" size={18} color={isDark ? "#6F7C80" : finFlowTheme(false).textMuted} style={{ marginLeft: 2, marginRight: -4 }} />}
+                {onSelecionar && <MaterialIcons name="chevron-right" size={18} color={tema.textMuted} style={{ marginLeft: 2, marginRight: -4 }} />}
               </View>
             </View>
             <View style={{ height: 7, backgroundColor: isDark ? "#2C2C2C" : "#E5E7EB", borderRadius: 4, overflow: "hidden" }}>
@@ -285,6 +286,7 @@ export default function Dashboard() {
   const ultimaRequisicaoDadosRef = useRef(0);
   const router = useRouter();
   const navigateFromFlow = useFinFlowNavigation();
+  const insets = useSafeAreaInsets();
   const novoTema = finFlowTheme(isDark);
 
   const Cores = {
@@ -629,7 +631,7 @@ export default function Dashboard() {
     <View key={cat.id} style={[styles.catGerenciarItem, { backgroundColor: Cores.pillFundo }]}>
       <View style={styles.catGerenciarRow}>
         <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: visualAccent(cat.cor, isDark), alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: visualAccent(cat.cor, isDark, "fill"), alignItems: "center", justifyContent: "center", marginRight: 10 }}>
             <MaterialIcons name={cat.icone as any} size={16} color="#FFF" />
           </View>
           <Text style={{ color: cat.ativa !== 0 ? Cores.textoPrincipal : Cores.textoSecundario, fontWeight: "600", flex: 1 }} numberOfLines={1}>
@@ -2095,7 +2097,7 @@ export default function Dashboard() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: Cores.fundo }]}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ paddingBottom: 110 }}
+        contentContainerStyle={{ paddingBottom: tabContentPadding(insets.bottom) }}
         showsVerticalScrollIndicator={false}
         refreshControl={(
           <RefreshControl
@@ -2295,7 +2297,7 @@ export default function Dashboard() {
                 <Text style={{ fontSize: 18, fontWeight: "bold", color: isDark ? "#FFF" : "#111827", textTransform: "capitalize" }}>
                   {nomeDoMes}
                 </Text>
-                <MaterialIcons name="arrow-drop-down" size={20} color={isDark ? "rgba(255,255,255,0.7)" : "#6B7280"} style={{ marginLeft: 4 }} />
+                <MaterialIcons name="arrow-drop-down" size={20} color={novoTema.textMuted} style={{ marginLeft: 4 }} />
               </View>
             </TouchableOpacity>
 
@@ -2304,18 +2306,18 @@ export default function Dashboard() {
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.balanceTitle, { color: isDark ? "#999" : "#6B7280" }]}>Saldo Global (Na Conta)</Text>
+          <Text style={[styles.balanceTitle, { color: novoTema.textMuted }]}>Saldo Global (Na Conta)</Text>
           <Text style={[styles.balanceAmount, { color: isDark ? "#FFF" : "#111827" }]}>{fmtReais(saldoAtualGlobal)}</Text>
 
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 20, paddingTop: 15, borderTopWidth: 1, borderTopColor: isDark ? "#333" : "#E5E7EB" }}>
             <TouchableOpacity onPress={() => setModalResumoVisivel(true)}>
-              <Text style={{ color: isDark ? "#999" : "#6B7280", fontSize: 12 }}>Entradas do Mês</Text>
+              <Text style={{ color: novoTema.textMuted, fontSize: 12 }}>Entradas do Mês</Text>
               <Text style={{ color: "#10B981", fontWeight: "bold", fontSize: 16 }}>
                 + {fmtReais(receitasDoMes)}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setModalResumoVisivel(true)}>
-              <Text style={{ color: isDark ? "#999" : "#6B7280", fontSize: 12, textAlign: "right" }}>Saídas do Mês</Text>
+              <Text style={{ color: novoTema.textMuted, fontSize: 12, textAlign: "right" }}>Saídas do Mês</Text>
               <Text style={{ color: (isDark ? "#EF4444" : novoTema.danger), fontWeight: "bold", fontSize: 16, textAlign: "right" }}>
                 - {fmtReais(despesasDoMes)}
               </Text>
@@ -2323,11 +2325,11 @@ export default function Dashboard() {
           </View>
 
           <View style={{ marginTop: 15, alignItems: "center", backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F3F4F6", padding: 10, borderRadius: 8 }}>
-            <Text style={{ color: isDark ? "#999" : "#6B7280", fontSize: 12 }}>Balanço do Mês</Text>
+            <Text style={{ color: novoTema.textMuted, fontSize: 12 }}>Balanço do Mês</Text>
             <Text style={{ color: balancoMensal >= 0 ? "#10B981" : (isDark ? "#EF4444" : novoTema.danger), fontWeight: "bold", fontSize: 20 }}>
               {fmtReais(balancoMensal)}
             </Text>
-            <Text style={{ color: saldoPrevistoFimDoMes < 0 ? (isDark ? "#F28B82" : "#C96A6A") : (isDark ? "#888" : "#7B8490"), fontSize: 11, marginTop: 3 }}>
+            <Text style={{ color: saldoPrevistoFimDoMes < 0 ? (novoTema.danger) : (novoTema.textMuted), fontSize: 11, marginTop: 3 }}>
               Saldo previsto no fim do mês: {fmtReais(saldoPrevistoFimDoMes)}
             </Text>
           </View>
@@ -2344,7 +2346,7 @@ export default function Dashboard() {
             <View style={{ flexDirection: "row", backgroundColor: Cores.pillFundo, borderRadius: 8, padding: 3 }}>
               <TouchableOpacity
                 onPress={() => setModoDistribuicao("concluidos")}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: modoDistribuicao === "concluidos" ? novoTema.success : "transparent" }}
+                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: modoDistribuicao === "concluidos" ? novoTema.successFill : "transparent" }}
               >
                 <Text style={{ fontSize: 12, fontWeight: "600", color: modoDistribuicao === "concluidos" ? "#FFF" : Cores.textoSecundario }}>Concluídos</Text>
               </TouchableOpacity>
@@ -2360,7 +2362,7 @@ export default function Dashboard() {
           {/* Despesas por categoria */}
           <View style={[styles.graficoCard, !isDark && FinFlowShadow, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda }]}>
             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: novoTema.danger, marginRight: 8 }} />
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: novoTema.dangerFill, marginRight: 8 }} />
               <Text style={[styles.graficoTitulo, { color: Cores.textoPrincipal }]}>Despesas por Categoria</Text>
             </View>
             <BarChartCategorias
@@ -2408,7 +2410,7 @@ export default function Dashboard() {
           <View style={[styles.accountScopePanel, { backgroundColor: Cores.cardFundo, borderColor: Cores.borda }]}>
             <View style={styles.accountScopeHeader}>
               <View style={[styles.accountScopeHeaderIcon, { backgroundColor: `${grupoDetalhe?.cor ?? novoTema.primary}26` }]}>
-                <MaterialIcons name={(grupoDetalhe?.icone || "label") as any} size={22} color={grupoDetalhe?.cor ?? novoTema.primary} />
+                <MaterialIcons name={(grupoDetalhe?.icone || "label") as any} size={22} color={visualAccent(grupoDetalhe?.cor ?? novoTema.primary, isDark)} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.accountScopeTitle, { color: Cores.textoPrincipal }]} numberOfLines={1}>{grupoDetalhe?.nome ?? "Categoria"}</Text>
@@ -2492,7 +2494,7 @@ export default function Dashboard() {
             </View>
 
             <TouchableOpacity
-              style={[styles.accountScopeCreate, { backgroundColor: novoTema.primary }]}
+              style={[styles.accountScopeCreate, { backgroundColor: novoTema.action }]}
               onPress={() => {
                 setModalContaVisivel(true);
               }}
@@ -2510,7 +2512,7 @@ export default function Dashboard() {
             >
               <View style={[styles.accountScopeCheck, {
                 borderColor: todasContasHomeRascunhoSelecionadas ? novoTema.primary : novoTema.fieldBorder,
-                backgroundColor: todasContasHomeRascunhoSelecionadas ? novoTema.primary : "transparent",
+                backgroundColor: todasContasHomeRascunhoSelecionadas ? novoTema.action : "transparent",
               }]}>
                 {todasContasHomeRascunhoSelecionadas && <MaterialIcons name="check" size={16} color="#FFF" />}
               </View>
@@ -2535,7 +2537,7 @@ export default function Dashboard() {
                     >
                       <View style={[styles.accountScopeCheck, {
                         borderColor: selecionada ? novoTema.primary : novoTema.fieldBorder,
-                        backgroundColor: selecionada ? novoTema.primary : "transparent",
+                        backgroundColor: selecionada ? novoTema.action : "transparent",
                       }]}>
                         {selecionada && <MaterialIcons name="check" size={16} color="#FFF" />}
                       </View>
@@ -2606,7 +2608,7 @@ export default function Dashboard() {
                 <Text style={[styles.accountScopeCancelText, { color: Cores.textoSecundario }]}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.accountScopeApply, { backgroundColor: novoTema.primary }, !podeAplicarContasHome && styles.accountScopeApplyDisabled]}
+                style={[styles.accountScopeApply, { backgroundColor: novoTema.action }, !podeAplicarContasHome && styles.accountScopeApplyDisabled]}
                 onPress={aplicarContasHome}
                 disabled={!podeAplicarContasHome}
               >
@@ -2692,7 +2694,7 @@ export default function Dashboard() {
             </Text>
             </ScrollView>
 
-            <TouchableOpacity style={[styles.balanceExplanationButton, { backgroundColor: novoTema.primary }]} onPress={() => setModalBalancoAtualVisivel(false)}>
+            <TouchableOpacity style={[styles.balanceExplanationButton, { backgroundColor: novoTema.action }]} onPress={() => setModalBalancoAtualVisivel(false)}>
               <Text style={styles.balanceExplanationButtonText}>Entendi</Text>
             </TouchableOpacity>
           </View>
@@ -2726,11 +2728,11 @@ export default function Dashboard() {
                 </View>
               )}
               {contaConfirmarArquivo.temLancamentos ? (
-                <TouchableOpacity style={{ minHeight: 50, borderRadius: 11, backgroundColor: novoTema.warning, alignItems: "center", justifyContent: "center", marginBottom: 9 }} onPress={() => executarArquivar(contaConfirmarArquivo.conta)}>
+                <TouchableOpacity style={{ minHeight: 50, borderRadius: 11, backgroundColor: novoTema.warningFill, alignItems: "center", justifyContent: "center", marginBottom: 9 }} onPress={() => executarArquivar(contaConfirmarArquivo.conta)}>
                   <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>Arquivar conta</Text>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity style={{ minHeight: 50, borderRadius: 11, backgroundColor: novoTema.danger, alignItems: "center", justifyContent: "center", marginBottom: 9 }} onPress={() => excluirContaSemLancamentos(contaConfirmarArquivo.conta)}>
+                <TouchableOpacity style={{ minHeight: 50, borderRadius: 11, backgroundColor: novoTema.dangerFill, alignItems: "center", justifyContent: "center", marginBottom: 9 }} onPress={() => excluirContaSemLancamentos(contaConfirmarArquivo.conta)}>
                   <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>Excluir definitivamente</Text>
                 </TouchableOpacity>
               )}
@@ -2769,7 +2771,7 @@ export default function Dashboard() {
                 return (
                   <TouchableOpacity
                     key={idx}
-                    style={[styles.mesItem, { backgroundColor: ativo ? novoTema.success : Cores.pillFundo }]}
+                    style={[styles.mesItem, { backgroundColor: ativo ? novoTema.successFill : Cores.pillFundo }]}
                     onPress={() => setMesTemp(idx)}
                   >
                     <Text style={{ color: ativo ? "#FFF" : Cores.textoSecundario, fontSize: 12, fontWeight: "600" }}>
@@ -2781,7 +2783,7 @@ export default function Dashboard() {
             </View>
 
             <View style={styles.modalButtons}>
-              <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setMostrarPickerMesAno(false)} />
+              <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setMostrarPickerMesAno(false)} />
               <Button title="Confirmar" color={novoTema.success} onPress={() => {
                 const novaData = new Date(anoTemp, mesTemp, 1);
                 setMesAtual(novaData);
@@ -2874,7 +2876,7 @@ export default function Dashboard() {
               {/* Arquivar, excluir ou desarquivar */}
               {contaEditando?.arquivado ? (
                 <TouchableOpacity
-                  style={[styles.botaoApagar, { marginBottom: 15, backgroundColor: novoTema.success }]}
+                  style={[styles.botaoApagar, { marginBottom: 15, backgroundColor: novoTema.successFill }]}
                   onPress={() => contaEditando && desarquivarConta(contaEditando)}
                 >
                   <MaterialIcons name="unarchive" size={18} color="#FFF" />
@@ -2882,7 +2884,7 @@ export default function Dashboard() {
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={[styles.botaoApagar, { marginBottom: 15, backgroundColor: contaEditando && contaPossuiLancamentos(contaEditando.id) ? novoTema.warning : novoTema.danger }]}
+                  style={[styles.botaoApagar, { marginBottom: 15, backgroundColor: contaEditando && contaPossuiLancamentos(contaEditando.id) ? novoTema.warningFill : novoTema.dangerFill }]}
                   onPress={() => contaEditando && arquivarConta(contaEditando)}
                 >
                   <MaterialIcons name={contaEditando && contaPossuiLancamentos(contaEditando.id) ? "archive" : "delete-outline"} size={18} color="#FFF" />
@@ -2893,7 +2895,7 @@ export default function Dashboard() {
               )}
 
               <View style={styles.modalButtons}>
-                <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => { setModalEditarContaVisivel(false); setEditandoSaldoConta(false); }} />
+                <Button title="Cancelar" color={novoTema.textMuted} onPress={() => { setModalEditarContaVisivel(false); setEditandoSaldoConta(false); }} />
                 <Button title="Salvar" color={novoTema.info} onPress={salvarEdicaoConta} />
               </View>
             </ScrollView>
@@ -2926,19 +2928,19 @@ export default function Dashboard() {
               </View>
 
               {/* Preview da conta */}
-              <View style={[styles.novaContaPreview, { backgroundColor: visualAccent(corNovaConta, isDark) }]}>
+              <View style={[styles.novaContaPreview, { backgroundColor: visualAccent(corNovaConta, isDark, "fill") }]}>
                 <View style={styles.novaContaPreviewTopo}>
                   <View style={styles.novaContaPreviewIcone}>
                     <MaterialIcons name={contaCompartilhada ? "people" : "account-balance-wallet"} size={20} color="#FFF" />
                   </View>
                   {contaCompartilhada && (
-                    <View style={[styles.novaContaPreviewChip, !isDark && { backgroundColor: "rgba(0,0,0,0.18)" }]}>
+                    <View style={styles.novaContaPreviewChip}>
                       <Text style={styles.novaContaPreviewChipTexto}>Conjunta</Text>
                     </View>
                   )}
                 </View>
                 <Text style={styles.novaContaPreviewNome} numberOfLines={1}>{nomeConta.trim() || "Nome da conta"}</Text>
-                <Text style={[styles.novaContaPreviewRotulo, !isDark && { color: "#FFF" }]}>Saldo inicial</Text>
+                <Text style={styles.novaContaPreviewRotulo}>Saldo inicial</Text>
                 <Text style={styles.novaContaPreviewSaldo}>{fmtReais(valorDaEntradaMoeda(saldoInicialConta))}</Text>
               </View>
 
@@ -3012,7 +3014,7 @@ export default function Dashboard() {
                   <Text style={[styles.novaContaBotaoTexto, { color: Cores.textoPrincipal }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.novaContaBotao, { backgroundColor: novoTema.primary, opacity: loadingConta ? 0.6 : 1 }]}
+                  style={[styles.novaContaBotao, { backgroundColor: novoTema.action, opacity: loadingConta ? 0.6 : 1 }]}
                   onPress={salvarConta}
                   disabled={loadingConta}
                 >
@@ -3051,7 +3053,7 @@ export default function Dashboard() {
 
             {!catEditando && (
               <TouchableOpacity
-                style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: novoTema.success, padding: 10, borderRadius: 8, marginBottom: 15, gap: 6 }}
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: novoTema.successFill, padding: 10, borderRadius: 8, marginBottom: 15, gap: 6 }}
                 onPress={() => { setModalGerenciarCatVisivel(false); setModalCatVisivel(true); }}
               >
                 <MaterialIcons name="add" size={18} color="#FFF" />
@@ -3099,7 +3101,7 @@ export default function Dashboard() {
                   {LISTA_ICONES.map((icone) => (
                     <TouchableOpacity
                       key={icone}
-                      style={[styles.iconeOpcao, { backgroundColor: iconeEditCat === icone ? catEditando.cor : Cores.pillFundo }]}
+                      style={[styles.iconeOpcao, { backgroundColor: iconeEditCat === icone ? visualAccent(catEditando.cor, isDark, "fill") : Cores.pillFundo }]}
                       onPress={() => setIconeEditCat(icone)}
                     >
                       <MaterialIcons name={icone as any} size={20} color={iconeEditCat === icone ? "#FFF" : Cores.textoSecundario} />
@@ -3107,7 +3109,7 @@ export default function Dashboard() {
                   ))}
                 </View>
                 <View style={styles.modalButtons}>
-                  <Button title="Voltar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setCatEditando(null)} disabled={loadingEdicaoCat} />
+                  <Button title="Voltar" color={novoTema.textMuted} onPress={() => setCatEditando(null)} disabled={loadingEdicaoCat} />
                   <Button title={loadingEdicaoCat ? "Salvando..." : "Salvar"} color={novoTema.success} onPress={salvarEdicaoCategoria} disabled={loadingEdicaoCat} />
                 </View>
               </ScrollView>
@@ -3149,7 +3151,7 @@ export default function Dashboard() {
                         return (
                           <TouchableOpacity
                             key={nome}
-                            style={[styles.catMesCelula, { borderColor: selecionado || chave === mesAtualCategorias ? novoTema.success : Cores.borda, backgroundColor: selecionado ? novoTema.success : "transparent" }]}
+                            style={[styles.catMesCelula, { borderColor: selecionado || chave === mesAtualCategorias ? novoTema.success : Cores.borda, backgroundColor: selecionado ? novoTema.successFill : "transparent" }]}
                             onPress={() => { setMesCategorias(chave); setSeletorMesCategoriasAberto(false); }}
                             accessibilityLabel={`${nome} de ${anoSeletorCategorias}`}
                           >
@@ -3197,7 +3199,7 @@ export default function Dashboard() {
                   </>
                 )}
                 <View style={{ marginTop: 10 }}>
-                  <Button title="Fechar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalGerenciarCatVisivel(false)} />
+                  <Button title="Fechar" color={novoTema.textMuted} onPress={() => setModalGerenciarCatVisivel(false)} />
                 </View>
               </ScrollView>
             )}
@@ -3231,10 +3233,10 @@ export default function Dashboard() {
             >
             <Text style={[styles.transactionSectionLabel, { color: Cores.textoSecundario }]}>Tipo</Text>
             <View style={[styles.typeSelector, { borderColor: Cores.borda }]}>
-              <TouchableOpacity style={[styles.typeButton, tipoNovaCategoria === "despesa" && { backgroundColor: novoTema.danger }]} onPress={() => setTipoNovaCategoria("despesa")}>
+              <TouchableOpacity style={[styles.typeButton, tipoNovaCategoria === "despesa" && { backgroundColor: novoTema.dangerFill }]} onPress={() => setTipoNovaCategoria("despesa")}>
                 <Text style={[styles.typeButtonText, tipoNovaCategoria === "despesa" ? { color: "#FFF" } : { color: Cores.textoSecundario }]}>Despesas</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.typeButton, tipoNovaCategoria === "receita" && { backgroundColor: novoTema.success }]} onPress={() => setTipoNovaCategoria("receita")}>
+              <TouchableOpacity style={[styles.typeButton, tipoNovaCategoria === "receita" && { backgroundColor: novoTema.successFill }]} onPress={() => setTipoNovaCategoria("receita")}>
                 <Text style={[styles.typeButtonText, tipoNovaCategoria === "receita" ? { color: "#FFF" } : { color: Cores.textoSecundario }]}>Receitas</Text>
               </TouchableOpacity>
             </View>
@@ -3370,7 +3372,7 @@ export default function Dashboard() {
                 );
               })}
             </ScrollView>
-            <Button title="Fechar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalResumoVisivel(false)} />
+            <Button title="Fechar" color={novoTema.textMuted} onPress={() => setModalResumoVisivel(false)} />
           </View>
         </View>
       </Modal>
@@ -3411,7 +3413,7 @@ export default function Dashboard() {
                   <View style={styles.agendaMonthGrid}>
                     {mesesEmPortugues.map((mes, indice) => {
                       const ativo = indice === dataAgenda.getMonth();
-                      return <TouchableOpacity key={mes} style={[styles.agendaMonthOption, ativo && { backgroundColor: novoTema.primary }]} onPress={() => { setDataAgenda((data) => new Date(data.getFullYear(), indice, 1)); setSeletorPeriodoAgendaVisivel(false); }}><Text style={[styles.agendaMonthOptionText, { color: ativo ? "#FFF" : novoTema.text }]}>{mes.slice(0, 3)}</Text></TouchableOpacity>;
+                      return <TouchableOpacity key={mes} style={[styles.agendaMonthOption, ativo && { backgroundColor: novoTema.action }]} onPress={() => { setDataAgenda((data) => new Date(data.getFullYear(), indice, 1)); setSeletorPeriodoAgendaVisivel(false); }}><Text style={[styles.agendaMonthOptionText, { color: ativo ? "#FFF" : novoTema.text }]}>{mes.slice(0, 3)}</Text></TouchableOpacity>;
                     })}
                   </View>
                 </View>
@@ -3424,7 +3426,7 @@ export default function Dashboard() {
                   const selecionado = dia === dataAgenda.getDate();
                   return (
                     <TouchableOpacity key={chave} style={styles.agendaDayCell} onPress={() => setDataAgenda((data) => new Date(data.getFullYear(), data.getMonth(), dia))} accessibilityLabel={`Selecionar dia ${dia}`}>
-                      <View style={[styles.agendaDayCircle, selecionado && { backgroundColor: novoTema.primary }]}><Text style={[styles.agendaDayText, { color: selecionado ? "#FFF" : novoTema.text }]}>{dia}</Text></View>
+                      <View style={[styles.agendaDayCircle, selecionado && { backgroundColor: novoTema.action }]}><Text style={[styles.agendaDayText, { color: selecionado ? "#FFF" : novoTema.text }]}>{dia}</Text></View>
                       {datasComAgenda.has(chave) && <View style={[styles.agendaDayDot, { backgroundColor: selecionado ? "#FFF" : novoTema.primary }]} />}
                     </TouchableOpacity>
                   );
@@ -3440,7 +3442,7 @@ export default function Dashboard() {
                 ["pendentes", "Pendentes"],
               ] as const).map(([valor, rotulo]) => {
                 const ativo = filtroAgenda === valor;
-                return <TouchableOpacity key={valor} style={[styles.agendaFilterOption, ativo && { backgroundColor: novoTema.primary }]} onPress={() => setFiltroAgenda(valor)}><Text style={[styles.agendaFilterText, { color: ativo ? "#FFF" : novoTema.textMuted }]}>{rotulo}</Text></TouchableOpacity>;
+                return <TouchableOpacity key={valor} style={[styles.agendaFilterOption, ativo && { backgroundColor: novoTema.action }]} onPress={() => setFiltroAgenda(valor)}><Text style={[styles.agendaFilterText, { color: ativo ? "#FFF" : novoTema.textMuted }]}>{rotulo}</Text></TouchableOpacity>;
               })}
             </View>
             <Text style={[styles.agendaSelectedTitle, { color: novoTema.text }]}>{dataAgenda.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</Text>
@@ -3490,7 +3492,7 @@ export default function Dashboard() {
               lançamento{qtdVencidas > 1 ? "s" : ""} vencido{qtdVencidas > 1 ? "s" : ""} sem resolver.
             </Text>
             <TouchableOpacity
-              style={{ width: "100%", minHeight: 50, backgroundColor: novoTema.primary, borderRadius: FinFlowRadius.medium, alignItems: "center", justifyContent: "center", marginBottom: 10 }}
+              style={{ width: "100%", minHeight: 50, backgroundColor: novoTema.action, borderRadius: FinFlowRadius.medium, alignItems: "center", justifyContent: "center", marginBottom: 10 }}
               onPress={() => {
                 navigateFromFlow({ pathname: "/(tabs)/transacoes", params: { filtroPeriodo: "atrasados" } } as any);
               }}
@@ -3529,7 +3531,7 @@ export default function Dashboard() {
               Alterar o saldo inicial afeta o cálculo do saldo atual e dos relatórios desta conta. Deseja continuar?
             </Text>
             <TouchableOpacity
-              style={{ backgroundColor: novoTema.info, paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 9 }}
+              style={{ backgroundColor: novoTema.infoFill, paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 9 }}
               onPress={() => {
                 setConfirmarEdicaoSaldo(false);
                 setEditandoSaldoConta(true);
@@ -3582,10 +3584,10 @@ export default function Dashboard() {
             >
               <Text style={[styles.transactionSectionLabel, { color: Cores.textoSecundario }]}>Tipo de movimentação</Text>
               <View style={[styles.typeSelector, styles.transactionSelector, { borderColor: novoTema.fieldBorder, backgroundColor: Cores.pillFundo }]}>
-                <TouchableOpacity style={[styles.typeButton, styles.transactionTypeButton, tipoTransacao === "despesa" && { backgroundColor: novoTema.danger }]} onPress={() => { setTipoTransacao("despesa"); setCatSelecionadaId(null); }}>
+                <TouchableOpacity style={[styles.typeButton, styles.transactionTypeButton, tipoTransacao === "despesa" && { backgroundColor: novoTema.dangerFill }]} onPress={() => { setTipoTransacao("despesa"); setCatSelecionadaId(null); }}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.typeButtonText, tipoTransacao === "despesa" ? { color: "#FFF" } : { color: Cores.textoSecundario }]}>Despesa</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.typeButton, styles.transactionTypeButton, tipoTransacao === "receita" && { backgroundColor: novoTema.success }]} onPress={() => { setTipoTransacao("receita"); setCatSelecionadaId(null); }}>
+                <TouchableOpacity style={[styles.typeButton, styles.transactionTypeButton, tipoTransacao === "receita" && { backgroundColor: novoTema.successFill }]} onPress={() => { setTipoTransacao("receita"); setCatSelecionadaId(null); }}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.typeButtonText, tipoTransacao === "receita" ? { color: "#FFF" } : { color: Cores.textoSecundario }]}>Receita</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.typeButton, styles.transactionTypeButton, tipoTransacao === "transferencia" && styles.transferSelected]} onPress={() => setTipoTransacao("transferencia")}>
@@ -4046,7 +4048,7 @@ const styles = StyleSheet.create({
   mesBotaoModal: { padding: 8, backgroundColor: "rgba(0,0,0,0.05)", borderRadius: 20 },
   mesItem: { width: "23%", alignItems: "center", paddingVertical: 10, borderRadius: 8, marginBottom: 8 },
   balanceCard: { backgroundColor: "#1A1A1A", padding: 20, borderRadius: 22, marginBottom: 20, elevation: 4 },
-  balanceTitle: { color: "#999", fontSize: 14, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
+  balanceTitle: { fontSize: 14, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
   balanceAmount: { color: "#FFF", fontSize: 36, fontWeight: "bold", marginTop: 5 },
   section: { marginBottom: 25 },
   // Folga leve entre o card Visão do mês e o título/alternador da distribuição.
@@ -4221,10 +4223,10 @@ const styles = StyleSheet.create({
   novaContaPreview: { borderRadius: 18, padding: 16, marginBottom: 20, ...FinFlowShadow },
   novaContaPreviewTopo: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   novaContaPreviewIcone: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.22)" },
-  novaContaPreviewChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.22)" },
+  novaContaPreviewChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: FinFlowColors.accentShade },
   novaContaPreviewChipTexto: { color: "#FFF", fontSize: 11, fontWeight: "800" },
   novaContaPreviewNome: { color: "#FFF", fontSize: 17, fontWeight: "800" },
-  novaContaPreviewRotulo: { color: "rgba(255,255,255,0.78)", fontSize: 11, fontWeight: "600", marginTop: 10 },
+  novaContaPreviewRotulo: { color: FinFlowColors.onAccent, fontSize: 11, fontWeight: "600", marginTop: 10 },
   novaContaPreviewSaldo: { color: "#FFF", fontSize: 24, fontWeight: "900", marginTop: 1 },
   novaContaRotulo: { fontSize: 12, fontWeight: "700", letterSpacing: 0.4, marginBottom: 7 },
   novaContaCampo: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, marginBottom: 16 },

@@ -245,7 +245,7 @@ export default function ResetPasswordScreen() {
             <View style={styles.heroDecorationLarge} />
             <View style={styles.heroDecorationSmall} />
             <View style={styles.heroIcon}>
-              <MaterialIcons name="lock-reset" size={38} color={theme.primaryDark} />
+              <MaterialIcons name="lock-reset" size={38} color={theme.onLight} />
             </View>
             <Text style={styles.eyebrow}>ACESSO SEGURO</Text>
             <Text style={styles.heroTitle}>Crie uma nova senha</Text>

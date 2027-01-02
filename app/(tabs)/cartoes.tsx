@@ -66,7 +66,7 @@ import {
 import Modal from "../../components/FinFlowScreen";
 import FinFlowPopup from "../../components/FinFlowPopup";
 import OndasCabecalho from "../../components/OndasCabecalho";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { IS_LOCAL_DEMO, supabase } from "../../lib/supabase";
 import { useAppTheme } from "../_layout";
 import { fmtReais, formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/utils";
@@ -81,6 +81,8 @@ import {
 import {
   FinFlowRadius,
   FinFlowShadow,
+  FinFlowColors,
+  tabContentPadding,
   visualAccent,
   finFlowTheme,
 } from "../../constants/finflow-design";
@@ -216,6 +218,7 @@ export default function CartoesScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ pagarCartaoId?: string; mesFatura?: string }>();
   const pagamentoRotaConsumido = useRef("");
+  const insets = useSafeAreaInsets();
   const novoTema = finFlowTheme(isDark);
 
   const Cores = {
@@ -953,7 +956,7 @@ export default function CartoesScreen() {
 
   return (
     <SafeAreaView style={[estilos.safeArea, { backgroundColor: Cores.fundo }]}>
-      <ScrollView contentContainerStyle={estilos.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: tabContentPadding(insets.bottom) }} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={[estilos.header, { backgroundColor: novoTema.header }]}>
           <OndasCabecalho />
@@ -1018,7 +1021,7 @@ export default function CartoesScreen() {
               return (
                 <TouchableOpacity
                   key={c.id}
-                  style={[estilos.cartaoCard, { backgroundColor: visualAccent(c.cor, isDark), opacity: bloqueado ? 0.55 : 1 }]}
+                  style={[estilos.cartaoCard, { backgroundColor: visualAccent(c.cor, isDark, "fill"), opacity: bloqueado ? 0.55 : 1 }]}
                   onPress={() => {
                     if (bloqueado) return;
                     setCartaoAberto(c);
@@ -1043,7 +1046,7 @@ export default function CartoesScreen() {
                     <Text style={[estilos.cartaoFaturaLabel, { marginTop: 4 }]}>Bloqueado — faça upgrade</Text>
                   ) : (
                     <>
-                      <Text style={[estilos.cartaoFaturaLabel, !isDark && { color: "#FFF" }]}>
+                      <Text style={estilos.cartaoFaturaLabel}>
                         {faturaCard.atualPaga
                           ? "Fatura atual paga · próxima fatura"
                           : faturaCard.proxima ? "Próxima fatura" : "Fatura atual"}
@@ -1051,11 +1054,11 @@ export default function CartoesScreen() {
                       <Text style={estilos.cartaoFatura}>{fmtReais(faturaCard.total)}</Text>
                       <View style={estilos.cartaoRodape}>
                         <View style={estilos.cartaoRodapeCol}>
-                          <Text style={[estilos.cartaoRodapeLabel, !isDark && { color: "#FFF" }]}>Limite disponível</Text>
+                          <Text style={estilos.cartaoRodapeLabel}>Limite disponível</Text>
                           <Text style={estilos.cartaoLimite}>{fmtReais(disponivel)}</Text>
                         </View>
                         <View style={[estilos.cartaoRodapeCol, { alignItems: "flex-end" }]}>
-                          <Text style={[estilos.cartaoRodapeLabel, !isDark && { color: "#FFF" }]}>Vencimento</Text>
+                          <Text style={estilos.cartaoRodapeLabel}>Vencimento</Text>
                           <Text style={estilos.cartaoVenc}>{faturaCard.vencimento}</Text>
                         </View>
                       </View>
@@ -1115,7 +1118,7 @@ export default function CartoesScreen() {
               <View style={estilos.faturaHeader}>
                 <View style={estilos.modalTitleGroup}>
                   <View style={[estilos.modalHeaderIcon, { backgroundColor: `${cartaoAberto.cor}20` }]}>
-                    <MaterialIcons name="credit-card" size={22} color={cartaoAberto.cor} />
+                    <MaterialIcons name="credit-card" size={22} color={visualAccent(cartaoAberto.cor, isDark)} />
                   </View>
                   <View>
                     <Text style={[estilos.faturaCartaoNome, { color: Cores.texto }]}>{cartaoAberto.nome}</Text>
@@ -1180,7 +1183,7 @@ export default function CartoesScreen() {
               {/* Ações */}
               <View style={estilos.acoesRow}>
                 <TouchableOpacity
-                  style={[estilos.acaoBtn, { backgroundColor: novoTema.link }]}
+                  style={[estilos.acaoBtn, { backgroundColor: novoTema.infoFill }]}
                   onPress={() => setModalNovaCompra(true)}
                 >
                   <MaterialIcons name="add-shopping-cart" size={16} color="#FFF" />
@@ -1188,7 +1191,7 @@ export default function CartoesScreen() {
                 </TouchableOpacity>
                 {totalFaturaAtiva > 0 ? (
                   <TouchableOpacity
-                    style={[estilos.acaoBtn, { backgroundColor: Cores.primary }]}
+                    style={[estilos.acaoBtn, { backgroundColor: novoTema.action }]}
                     onPress={() => iniciarPagamentoFatura(mesFaturaAtivo)}
                   >
                     <MaterialIcons name="check-circle" size={16} color="#FFF" />
@@ -1196,7 +1199,7 @@ export default function CartoesScreen() {
                   </TouchableOpacity>
                 ) : itensFatura.some(i => i.pago) ? (
                   <TouchableOpacity
-                    style={[estilos.acaoBtn, { backgroundColor: novoTema.pending }]}
+                    style={[estilos.acaoBtn, { backgroundColor: novoTema.warningFill }]}
                     onPress={() => estornarFatura(cartaoAberto.id, mesFaturaAtivo)}
                   >
                     <MaterialIcons name="undo" size={16} color="#FFF" />
@@ -1358,7 +1361,7 @@ export default function CartoesScreen() {
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[estilos.modalBtn, { backgroundColor: Cores.primary }]}
+                  style={[estilos.modalBtn, { backgroundColor: novoTema.action }]}
                   onPress={salvarNovoCartao}
                   disabled={loadingNovoCartao}
                 >
@@ -1410,7 +1413,7 @@ export default function CartoesScreen() {
                 ] as const).map(([tipo, label]) => (
                   <TouchableOpacity
                     key={tipo}
-                    style={[estilos.tipoCompraBtn, tipoCompra === tipo && { backgroundColor: novoTema.link }]}
+                    style={[estilos.tipoCompraBtn, tipoCompra === tipo && { backgroundColor: novoTema.infoFill }]}
                     onPress={() => {
                       setTipoCompra(tipo);
                       if (tipo === "parcelada" && Number(parcelasCompra) < 2) setParcelasCompra("2");
@@ -1431,7 +1434,7 @@ export default function CartoesScreen() {
                   <Text style={[estilos.label, { color: Cores.secundario }]}>O valor informado representa</Text>
                   <View style={[estilos.tipoCompraRow, { backgroundColor: Cores.pillFundo, borderColor: novoTema.fieldBorder }]}>
                     {(["total", "parcela"] as const).map((modo) => (
-                      <TouchableOpacity key={modo} style={[estilos.tipoCompraBtn, modoValorParcelado === modo && { backgroundColor: novoTema.link }]} onPress={() => setModoValorParcelado(modo)}>
+                      <TouchableOpacity key={modo} style={[estilos.tipoCompraBtn, modoValorParcelado === modo && { backgroundColor: novoTema.infoFill }]} onPress={() => setModoValorParcelado(modo)}>
                         <Text style={{ color: modoValorParcelado === modo ? "#FFF" : Cores.secundario, fontSize: 12, fontWeight: "700" }}>{modo === "total" ? "Valor total" : "Valor da parcela"}</Text>
                       </TouchableOpacity>
                     ))}
@@ -1494,7 +1497,7 @@ export default function CartoesScreen() {
                   {categorias.filter(c => c.tipo === "despesa").map((cat) => (
                     <TouchableOpacity
                       key={cat.id}
-                      style={[estilos.catPill, { backgroundColor: categCompraId === cat.id ? cat.cor : Cores.pillFundo, borderWidth: 1, borderColor: categCompraId === cat.id ? cat.cor : Cores.borda }]}
+                      style={[estilos.catPill, { backgroundColor: categCompraId === cat.id ? visualAccent(cat.cor, isDark, "fill") : Cores.pillFundo, borderWidth: 1, borderColor: categCompraId === cat.id ? cat.cor : Cores.borda }]}
                       onPress={() => setCategCompraId(categCompraId === cat.id ? null : cat.id)}
                     >
                       <Text style={{ color: categCompraId === cat.id ? "#FFF" : Cores.texto, fontSize: 13 }}>{cat.nome}</Text>
@@ -1534,7 +1537,7 @@ export default function CartoesScreen() {
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[estilos.modalBtn, { backgroundColor: Cores.primary }]}
+                  style={[estilos.modalBtn, { backgroundColor: novoTema.action }]}
                   onPress={salvarCompra}
                   disabled={loadingCompra}
                 >
@@ -1629,7 +1632,7 @@ export default function CartoesScreen() {
                 <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setModalPagamento(false)} disabled={loadingPagamento}>
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.primary }, (!contaPagamentoId || loadingPagamento) && estilos.botaoDesabilitado]} onPress={confirmarPagamentoFatura} disabled={!contaPagamentoId || loadingPagamento}>
+                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.action }, (!contaPagamentoId || loadingPagamento) && estilos.botaoDesabilitado]} onPress={confirmarPagamentoFatura} disabled={!contaPagamentoId || loadingPagamento}>
                   <MaterialIcons name="check" size={18} color="#FFF" />
                   <Text style={[estilos.modalBtnText, { color: "#FFF" }]}>{loadingPagamento ? "Processando..." : "Confirmar"}</Text>
                 </TouchableOpacity>
@@ -1726,7 +1729,7 @@ export default function CartoesScreen() {
                       pagamentoRequestIdRef.current = createInvoiceOperationRequestId();
                     }}
                     disabled={loadingPagamento}
-                    style={[estilos.tipoCompraBtn, tipoJuros === tipo && { backgroundColor: Cores.primary }]}
+                    style={[estilos.tipoCompraBtn, tipoJuros === tipo && { backgroundColor: novoTema.action }]}
                   >
                     <Text style={{ color: tipoJuros === tipo ? "#FFF" : Cores.texto, fontWeight: "700" }}>{tipo === "valor" ? "Valor em R$" : "Percentual %"}</Text>
                   </TouchableOpacity>
@@ -1746,7 +1749,7 @@ export default function CartoesScreen() {
                 selectTextOnFocus={false}
                 editable={!loadingPagamento}
               />
-              <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.primary, flex: 0 }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => registrarPagamentoMenor(true)} disabled={loadingPagamento}>
+              <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.action, flex: 0 }, loadingPagamento && estilos.botaoDesabilitado]} onPress={() => registrarPagamentoMenor(true)} disabled={loadingPagamento}>
                 <MaterialIcons name="arrow-forward" size={18} color="#FFF" />
                 <Text style={[estilos.modalBtnText, { color: "#FFF" }]}>{loadingPagamento ? "Processando..." : "Confirmar e lançar na próxima fatura"}</Text>
               </TouchableOpacity>
@@ -1773,7 +1776,7 @@ export default function CartoesScreen() {
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
                   <View style={[estilos.modalHeaderIcon, { backgroundColor: `${cartaoEditando.cor}20` }]}>
-                    <MaterialIcons name="edit" size={22} color={cartaoEditando.cor} />
+                    <MaterialIcons name="edit" size={22} color={visualAccent(cartaoEditando.cor, isDark)} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>Editar cartão</Text>
@@ -1818,7 +1821,7 @@ export default function CartoesScreen() {
                 <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setModalEditarCartao(false)}>
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.primary }]} onPress={salvarEdicaoCartao} disabled={loadingEditar}>
+                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.action }]} onPress={salvarEdicaoCartao} disabled={loadingEditar}>
                   <Text style={[estilos.modalBtnText, { color: "#FFF" }]}>{loadingEditar ? "Salvando..." : "Salvar"}</Text>
                 </TouchableOpacity>
               </View>
@@ -1836,7 +1839,7 @@ export default function CartoesScreen() {
               <View style={estilos.modalHeaderRow}>
                 <View style={estilos.modalTitleGroup}>
                   <View style={[estilos.modalHeaderIcon, { backgroundColor: `${modalOpcoesCartao.cor}20` }]}>
-                    <MaterialIcons name="credit-card" size={22} color={modalOpcoesCartao.cor} />
+                    <MaterialIcons name="credit-card" size={22} color={visualAccent(modalOpcoesCartao.cor, isDark)} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[estilos.modalTitulo, { color: Cores.texto }]}>{modalOpcoesCartao.nome}</Text>
@@ -2010,7 +2013,7 @@ export default function CartoesScreen() {
                 <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: Cores.pillFundo }]} onPress={() => setEstornoPendente(null)} disabled={loadingEstorno}>
                   <Text style={[estilos.modalBtnText, { color: Cores.texto }]}>Cancelar</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.notice }, loadingEstorno && estilos.botaoDesabilitado]} onPress={confirmarEstornoFatura} disabled={loadingEstorno}>
+                <TouchableOpacity style={[estilos.modalBtn, { backgroundColor: novoTema.warningFill }, loadingEstorno && estilos.botaoDesabilitado]} onPress={confirmarEstornoFatura} disabled={loadingEstorno}>
                   <MaterialIcons name="undo" size={18} color="#FFF" />
                   <Text style={[estilos.modalBtnText, { color: "#FFF" }]}>{loadingEstorno ? "Estornando..." : "Estornar"}</Text>
                 </TouchableOpacity>
@@ -2027,7 +2030,6 @@ export default function CartoesScreen() {
 
 const estilos = StyleSheet.create({
   safeArea: { flex: 1 },
-  scrollContent: { paddingBottom: 34 },
   header: {
     position: "relative",
     overflow: "hidden",
@@ -2102,13 +2104,13 @@ const estilos = StyleSheet.create({
   cartaoTopo: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 },
   cartaoIcone: { width: 36, height: 36, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
   cartaoNome: { color: "#FFF", fontWeight: "800", fontSize: 16, flex: 1 },
-  cartaoFaturaLabel: { color: "rgba(255,255,255,0.70)", fontSize: 10, fontWeight: "600" },
+  cartaoFaturaLabel: { color: FinFlowColors.onAccent, fontSize: 10, fontWeight: "600" },
   cartaoFatura: { color: "#FFF", fontSize: 25, fontWeight: "900", letterSpacing: -0.35, marginTop: 2, marginBottom: 14 },
   cartaoRodape: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.16)" },
   cartaoRodapeCol: { gap: 2 },
-  cartaoRodapeLabel: { color: "rgba(255,255,255,0.62)", fontSize: 9, fontWeight: "600" },
-  cartaoLimite: { color: "rgba(255,255,255,0.94)", fontSize: 11, fontWeight: "800" },
-  cartaoVenc: { color: "rgba(255,255,255,0.94)", fontSize: 11, fontWeight: "800" },
+  cartaoRodapeLabel: { color: FinFlowColors.onAccent, fontSize: 9, fontWeight: "600" },
+  cartaoLimite: { color: FinFlowColors.onAccent, fontSize: 11, fontWeight: "800" },
+  cartaoVenc: { color: FinFlowColors.onAccent, fontSize: 11, fontWeight: "800" },
 
   modalFaturaOverlay: {
     flex: 1,

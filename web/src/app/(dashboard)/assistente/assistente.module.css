@@ -960,7 +960,7 @@
 
 .textarea::placeholder {
   overflow: hidden;
-  color: color-mix(in srgb, var(--foreground-muted) 85%, transparent);
+  color: var(--foreground-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

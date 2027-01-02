@@ -964,7 +964,7 @@ export default function ChatIAScreen() {
                 <Text style={[styles.accessNoticeTitle, { color: theme.text }]}>Consultas pausadas no seu plano</Text>
                 <Text style={[styles.accessNoticeText, { color: theme.textMuted }]}>Seu histórico continua disponível e pode ser apagado a qualquer momento.</Text>
               </View>
-              <TouchableOpacity style={[styles.accessNoticeButton, { backgroundColor: theme.primary }]} onPress={() => router.push("/planos")}>
+              <TouchableOpacity style={[styles.accessNoticeButton, { backgroundColor: theme.action }]} onPress={() => router.push("/planos")}>
                 <Text style={styles.accessNoticeButtonText}>Planos</Text>
               </TouchableOpacity>
             </View>
@@ -989,7 +989,7 @@ export default function ChatIAScreen() {
                     style={[
                       styles.bubble,
                       isUser
-                        ? { backgroundColor: theme.primary, borderBottomRightRadius: 6 }
+                        ? { backgroundColor: theme.action, borderBottomRightRadius: 6 }
                         : { backgroundColor: theme.surface, borderColor: theme.border, borderBottomLeftRadius: 6 },
                       !isUser && styles.assistantBubble,
                     ]}
@@ -1099,7 +1099,7 @@ export default function ChatIAScreen() {
                   <Text style={[styles.cancelButtonText, { color: theme.text }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.confirmButton, { backgroundColor: theme.primary }, loading && styles.disabled]}
+                  style={[styles.confirmButton, { backgroundColor: theme.action }, loading && styles.disabled]}
                   onPress={() => void confirmAction()}
                   disabled={loading}
                 >
@@ -1201,7 +1201,7 @@ export default function ChatIAScreen() {
               accessibilityLabel="Mensagem para a IA financeira"
             />
             <TouchableOpacity
-              style={[styles.sendButton, { backgroundColor: theme.primary }, (!hasAccess || !input.trim() || loading || pendingAction || clearModalVisible || clearing) && styles.disabled]}
+              style={[styles.sendButton, { backgroundColor: theme.action }, (!hasAccess || !input.trim() || loading || pendingAction || clearModalVisible || clearing) && styles.disabled]}
               onPress={() => void sendMessage()}
               disabled={!hasAccess || !input.trim() || loading || Boolean(pendingAction) || clearModalVisible || clearing}
               accessibilityLabel="Enviar mensagem"
@@ -1257,7 +1257,7 @@ export default function ChatIAScreen() {
                 <Text style={[styles.clearModalCancelText, { color: theme.text }]}>Manter</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.clearModalConfirm, { backgroundColor: theme.error }, clearing && styles.disabled]}
+                style={[styles.clearModalConfirm, { backgroundColor: theme.dangerFill }, clearing && styles.disabled]}
                 onPress={() => void clearConversation()}
                 disabled={clearing || loading}
                 accessibilityLabel="Confirmar limpeza da conversa"
@@ -1318,7 +1318,7 @@ export default function ChatIAScreen() {
             )}
 
             <TouchableOpacity
-              style={[styles.contatoFechar, { backgroundColor: theme.primary }]}
+              style={[styles.contatoFechar, { backgroundColor: theme.action }]}
               onPress={() => setContatoVisivel(false)}
               accessibilityRole="button"
             >

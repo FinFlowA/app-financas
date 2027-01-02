@@ -1,5 +1,5 @@
 import { useTheme } from "@react-navigation/native";
-import { finFlowTheme } from "../constants/finflow-design";
+import { finFlowTheme, visualAccent } from "../constants/finflow-design";
 import React from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from "react-native";
 
@@ -13,12 +13,13 @@ type Props = {
 
 export default function FinFlowButton({ title, onPress, color, disabled = false, style }: Props) {
   const { dark } = useTheme();
+  const background = color ?? finFlowTheme(dark).successFill;
   return (
     <TouchableOpacity
       activeOpacity={0.82}
       onPress={onPress}
       disabled={disabled}
-      style={[styles.button, { backgroundColor: color ?? finFlowTheme(dark).success }, disabled && styles.disabled, style]}
+      style={[styles.button, { backgroundColor: visualAccent(background, dark, "button") }, disabled && styles.disabled, style]}
     >
       {disabled && /aguarde|salvando/i.test(title) ? (
         <ActivityIndicator size="small" color="#FFF" />

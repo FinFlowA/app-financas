@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { gravarTema, readTheme, type Tema } from "@/lib/tema-preferencia";
 
-const THEME_KEY = "finflow_web_theme";
+function applyTheme(tema: Tema) {
+  const classes = document.documentElement.classList;
+  const dark = tema === "dark";
+  if (classes.contains("dark") !== dark) classes.toggle("dark", dark);
+}
 
 function subscribeTheme(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -13,33 +19,32 @@ function subscribeTheme(callback: () => void) {
   };
 }
 
-function useThemePreference() {
-  const dark = useSyncExternalStore<boolean | null>(subscribeTheme, () => {
-    const stored = localStorage.getItem(THEME_KEY);
-    return stored ? stored === "dark" : true;
-  }, () => null);
-
-  // Durante a hidratação, preserve a classe definida pelo script do <head>.
-  useEffect(() => {
-    if (dark !== null) document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-
-  return dark ?? true;
-}
-
-/** Aplica a preferência sem adicionar controles ao menu lateral. */
 export function ThemeInitializer() {
-  useThemePreference();
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    const sync = () => applyTheme(readTheme());
+    sync();
+    const unsubscribe = subscribeTheme(sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributeFilter: ["class"] });
+    window.addEventListener("pageshow", sync);
+    return () => {
+      observer.disconnect();
+      unsubscribe();
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [pathname]);
   return null;
 }
 
 /** Controle de aparência exibido somente dentro de Configurações. */
 export default function DisplayControls() {
-  const dark = useThemePreference();
+  const dark = useSyncExternalStore(subscribeTheme, readTheme, () => "dark") === "dark";
 
   function toggleTheme() {
     const applyTheme = () => {
-      localStorage.setItem(THEME_KEY, dark ? "light" : "dark");
+      const tema = readTheme() === "dark" ? "light" : "dark";
+      gravarTema(tema);
       window.dispatchEvent(new Event("finflow-display-change"));
     };
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

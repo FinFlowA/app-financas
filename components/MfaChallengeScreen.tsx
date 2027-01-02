@@ -57,7 +57,7 @@ export default function MfaChallengeScreen({ isDark, userId }: { isDark: boolean
     >
       <StatusBar style={isDark ? "light" : "dark"} />
       <View style={[styles.cartao, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-        <View style={[styles.icone, { backgroundColor: theme.primary }]}>
+        <View style={[styles.icone, { backgroundColor: theme.action }]}>
           <MaterialIcons name="phonelink-lock" size={34} color="#FFF" />
         </View>
         <Text style={[styles.titulo, { color: theme.text }]}>Verificação em duas etapas</Text>
@@ -90,7 +90,7 @@ export default function MfaChallengeScreen({ isDark, userId }: { isDark: boolean
         <TouchableOpacity
           disabled={verificando || codigo.length !== 6}
           onPress={() => void confirmar()}
-          style={[styles.botao, { backgroundColor: theme.primary, opacity: verificando || codigo.length !== 6 ? 0.6 : 1 }]}
+          style={[styles.botao, { backgroundColor: theme.action, opacity: verificando || codigo.length !== 6 ? 0.6 : 1 }]}
           accessibilityRole="button"
         >
           {verificando ? <ActivityIndicator size="small" color="#FFF" /> : <MaterialIcons name="verified-user" size={20} color="#FFF" />}

@@ -942,8 +942,8 @@
   flex: 0 0 34px;
   place-items: center;
   border-radius: 50%;
-  background: var(--ff-primary);
-  color: #fff;
+  background: var(--ff-action-primary);
+  color: var(--ff-on-action);
   font-size: 1rem;
   font-weight: 900;
   box-shadow: 0 8px 20px color-mix(in srgb, var(--ff-primary) 30%, transparent);

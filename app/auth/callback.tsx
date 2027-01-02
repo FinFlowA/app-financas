@@ -88,7 +88,7 @@ export default function AuthCallbackScreen() {
               </View>
               <Text style={[styles.title, { color: theme.text }]}>Não foi possível entrar com Google</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>Confira a conta escolhida e tente novamente. Você também pode entrar com e-mail e senha.</Text>
-              <TouchableOpacity style={[styles.button, { backgroundColor: theme.primary }]} onPress={() => router.replace("/login")} activeOpacity={0.84}>
+              <TouchableOpacity style={[styles.button, { backgroundColor: theme.action }]} onPress={() => router.replace("/login")} activeOpacity={0.84}>
                 <Text style={styles.buttonText}>Voltar ao login</Text>
                 <MaterialIcons name="arrow-forward" size={19} color="#FFF" />
               </TouchableOpacity>

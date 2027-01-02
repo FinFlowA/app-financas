@@ -160,7 +160,7 @@
 .monthGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .38rem; }
 .monthGrid button { padding: .58rem .3rem; border-radius: .58rem; color: var(--foreground-muted); font-size: .72rem; font-weight: 750; text-transform: capitalize; }
 .monthGrid button:hover { background: var(--surface-muted); color: var(--foreground); }
-.monthGrid button[data-active="true"] { background: var(--ff-primary); color: #fff; }
+.monthGrid button[data-active="true"] { background: var(--ff-action-primary); color: var(--ff-on-action); }
 
 .hero {
   position: relative;
@@ -632,7 +632,7 @@
 .flowCategoryFilters { display: inline-flex; padding: .2rem; border: 1px solid var(--home-line); border-radius: 999px; background: var(--surface-muted); }
 .flowCategoryFilters button { min-height: 1.9rem; padding: 0 .85rem; border: 0; border-radius: 999px; background: transparent; color: var(--foreground-muted); font-size: .64rem; font-weight: 800; cursor: pointer; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
 .flowCategoryFilters button:hover { color: var(--foreground); }
-.flowCategoryFilters .flowCategoryFilterActive { background: var(--ff-primary); color: var(--ff-on-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--ff-primary) 22%, transparent); }
+.flowCategoryFilters .flowCategoryFilterActive { background: var(--ff-action-primary); color: var(--ff-on-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--ff-primary) 22%, transparent); }
 .flowCategoryLegend { display: flex; justify-content: flex-end; gap: 1rem; color: var(--foreground-muted); font-size: .62rem; font-weight: 750; }
 .flowCategoryLegend span { display: inline-flex; align-items: center; gap: .35rem; }
 .flowCategoryLegend i { width: .5rem; height: .5rem; border-radius: 50%; }
@@ -678,7 +678,7 @@
 .dateTile small { margin-top: .2rem; color: var(--foreground-muted); font-size: .48rem; font-weight: 800; }
 .overdueKicker { color: var(--ff-red); }
 .overdueDateTile { border-color: color-mix(in srgb, var(--ff-red) 30%, var(--home-line)); background: color-mix(in srgb, var(--ff-red) 9%, var(--surface-muted)); }
-.upcomingIcon { display: grid; width: 2.05rem; height: 2.05rem; place-items: center; border: 1px solid color-mix(in srgb, var(--item-color) 40%, transparent); border-radius: .55rem; background: color-mix(in srgb, var(--item-color) 16%, transparent); color: var(--item-color); }
+.upcomingIcon { display: grid; width: 2.05rem; height: 2.05rem; place-items: center; border: 1px solid color-mix(in srgb, var(--item-color) 40%, transparent); border-radius: .55rem; background: color-mix(in srgb, var(--item-color) 16%, transparent); color: color-mix(in srgb, var(--item-color) 55%, var(--foreground)); }
 .upcomingInfo { min-width: 0; }
 .upcomingInfo strong,
 .upcomingInfo small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

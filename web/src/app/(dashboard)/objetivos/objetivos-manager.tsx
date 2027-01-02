@@ -639,7 +639,7 @@ export default function ObjetivosManager({
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="relative flex min-w-0 gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/5 text-xl shadow-sm" style={{ backgroundColor: `${objetivo.cor}22`, color: objetivo.cor }}>
-              <FinancialIcon name={objetivo.icone} size={22} />
+              <FinancialIcon name={objetivo.icone} size={22} className="ff-tinted-icon" />
             </div>
             <div className="min-w-0">
               <h2 className="truncate font-extrabold text-foreground">{objetivo.nome}</h2>

@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 
-/** Telas que abrem a ajuda por um botão próprio (disparando este evento) em vez
- *  do botão flutuante, que lá cobriria o campo de mensagem no celular. */
+/** O cabeçalho móvel e as telas com botão próprio abrem o mesmo painel. */
 export const ABRIR_AJUDA_EVENTO = "finflow:abrir-ajuda";
 const ROTAS_COM_BOTAO_PROPRIO = ["/assistente"];
 
@@ -291,17 +290,41 @@ function findHelp(pathname: string) {
   return HELP_BY_ROUTE.find(({ route, exact }) => exact ? pathname === route : pathname.startsWith(route))?.content;
 }
 
-export default function ContextualHelp() {
+function useRouteHelp() {
   const pathname = usePathname();
   const content = findHelp(pathname);
+  const botaoProprio = ROTAS_COM_BOTAO_PROPRIO.some((rota) => pathname.startsWith(rota));
+  return { content, botaoProprio };
+}
+
+export function MobileHelpButton() {
+  const { content, botaoProprio } = useRouteHelp();
+  if (!content || botaoProprio) return null;
+
+  return (
+    <button
+      type="button"
+      className="ff-focus grid size-[44px] shrink-0 place-items-center rounded-full border border-primary/40 bg-surface-raised text-xl font-black text-primary-dark hover:border-primary hover:bg-primary-soft"
+      aria-label={`Ajuda sobre a tela ${content.title}`}
+      title={`Ajuda: ${content.title}`}
+      onClick={(event) => {
+        event.currentTarget.focus();
+        window.dispatchEvent(new Event(ABRIR_AJUDA_EVENTO));
+      }}
+    >
+      <span aria-hidden="true">?</span>
+    </button>
+  );
+}
+
+export default function ContextualHelp() {
+  const { content, botaoProprio } = useRouteHelp();
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const botaoProprio = ROTAS_COM_BOTAO_PROPRIO.some((rota) => pathname.startsWith(rota));
 
   useEffect(() => {
     if (!content) return;
@@ -312,8 +335,10 @@ export default function ContextualHelp() {
 
   useEffect(() => {
     if (!open) return;
-    // Ao fechar, o foco volta para o botão que abriu a ajuda (o flutuante ou o da tela).
-    const trigger = triggerRef.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    // Ao fechar, devolve o foco ao botão que abriu a ajuda, inclusive no cabeçalho móvel.
+    const trigger = triggerRef.current?.getClientRects().length
+      ? triggerRef.current
+      : document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
@@ -352,10 +377,11 @@ export default function ContextualHelp() {
 
   return (
     <>
+      {/* Até 899px, o botão de ajuda fica no cabeçalho junto à navegação móvel. */}
       {!botaoProprio && <button
         ref={triggerRef}
         type="button"
-        className="ff-focus fixed bottom-24 right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-primary/40 bg-surface-raised text-xl font-black text-primary-dark shadow-[0_16px_38px_rgba(0,0,0,0.28)] transition hover:-translate-y-0.5 hover:border-primary hover:bg-primary-soft lg:bottom-6 lg:right-6"
+        className="ff-focus fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-primary/40 bg-surface-raised text-xl font-black text-primary-dark shadow-[0_16px_38px_rgba(0,0,0,0.28)] transition hover:-translate-y-0.5 hover:border-primary hover:bg-primary-soft [@media(max-width:899px)]:hidden lg:bottom-6 lg:right-6"
         aria-label={`Ajuda sobre a tela ${content.title}`}
         title={`Ajuda: ${content.title}`}
         onClick={() => setOpen(true)}

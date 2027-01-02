@@ -27,7 +27,7 @@ import {
 } from "../../lib/transacoes";
 import { fmtReais, formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/utils";
 import { randomUuidCompat } from "../../lib/optional-native-modules";
-import { FinFlowTabHeader, visualAccent, finFlowTheme } from "../../constants/finflow-design";
+import { tabContentPadding, FinFlowTabHeader, visualAccent, finFlowTheme } from "../../constants/finflow-design";
 import Button from "../../components/FinFlowButton";
 import { useAppTheme } from "../_layout";
 import {
@@ -78,15 +78,8 @@ const diasAteData = (dataStr: string): number => {
 };
 
 const corPrazo = (dias: number, isDark: boolean): string => {
-  if (!isDark) {
-    const tema = finFlowTheme(false);
-    return dias <= 3 ? tema.danger : dias <= 30 ? tema.warning : tema.success;
-  }
-  if (dias < 0) return "#CC092F";
-  if (dias <= 3) return "#E76F51";
-  if (dias <= 7) return "#F4A261";
-  if (dias <= 30) return "#E9C46A";
-  return "#8AB17D";
+  const tema = finFlowTheme(isDark);
+  return dias <= 3 ? tema.danger : dias <= 30 ? tema.warning : tema.success;
 };
 
 interface Conta {
@@ -964,7 +957,7 @@ export default function CaixinhasScreen() {
 
       <Animated.ScrollView
         style={styles.content}
-        contentContainerStyle={[styles.contentContainer, { paddingBottom: 112 + Math.max(insets.bottom, 8) }]}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabContentPadding(insets.bottom) }]}
         alwaysBounceVertical
         overScrollMode="always"
         refreshControl={(
@@ -988,7 +981,7 @@ export default function CaixinhasScreen() {
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Criar novo objetivo"
-            style={[styles.newObjectiveButton, { backgroundColor: novoTema.success }]}
+            style={[styles.newObjectiveButton, { backgroundColor: novoTema.successFill }]}
             onPress={() => setModalNovaVisivel(true)}
           >
             <MaterialIcons name="add" size={19} color="#FFF" />
@@ -1020,7 +1013,7 @@ export default function CaixinhasScreen() {
             <Text style={{ color: Cores.textoSecundario, fontSize: 13, marginTop: 6, textAlign: "center", paddingHorizontal: 20 }}>
               Crie um objetivo e comece a poupar para os seus sonhos
             </Text>
-            <View style={{ marginTop: 16, backgroundColor: novoTema.success, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}>
+            <View style={{ marginTop: 16, backgroundColor: novoTema.successFill, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}>
               <Text style={{ color: "#FFF", fontWeight: "bold" }}>+ Criar primeiro objetivo</Text>
             </View>
           </TouchableOpacity>
@@ -1038,7 +1031,7 @@ export default function CaixinhasScreen() {
                 const previsaoAtePrazo = concluido ? null : calcularPrevisaoObjetivo(caixa);
                 const previsaoAbaixoDaMeta = previsaoAtePrazo !== null
                   && previsaoAtePrazo < Number(caixa.meta_valor);
-                const corObjetivo = visualAccent(caixa.cor, isDark);
+                const corObjetivo = visualAccent(caixa.cor, isDark, "fill");
                 const corPrevisao = previsaoAbaixoDaMeta ? novoTema.danger : Cores.textoSecundario;
                 return (
                   <View key={caixa.id} style={[styles.card, {
@@ -1095,7 +1088,7 @@ export default function CaixinhasScreen() {
                         {!isCompleto && previsaoAtePrazo !== null && previsaoAtePrazo / metaSegura * 100 > porcentagem && (
                           <View style={[styles.progressBarFill, { position: "absolute", left: 0, top: 0, opacity: isDark ? 0.35 : 0.88, backgroundColor: corObjetivo, width: `${Math.min(previsaoAtePrazo / metaSegura * 100, 100)}%` }]} />
                         )}
-                        <View style={[styles.progressBarFill, { backgroundColor: isCompleto ? novoTema.primary : corObjetivo, width: `${porcentagem}%` }]} />
+                        <View style={[styles.progressBarFill, { backgroundColor: isCompleto ? novoTema.primary : visualAccent(caixa.cor, isDark), width: `${porcentagem}%` }]} />
                       </View>
 
                       {caixa.data_prazo && previsaoAtePrazo !== null && (
@@ -1104,7 +1097,7 @@ export default function CaixinhasScreen() {
                           accessible
                           accessibilityLabel={`Previsão até ${formatarDataPrazo(caixa.data_prazo)}: ${formatarReais(previsaoAtePrazo)}${previsaoAbaixoDaMeta ? ", abaixo da meta" : ""}`}
                         >
-                          <MaterialIcons name="trending-up" size={13} color={previsaoAbaixoDaMeta ? novoTema.danger : corObjetivo} />
+                          <MaterialIcons name="trending-up" size={13} color={previsaoAbaixoDaMeta ? novoTema.danger : visualAccent(caixa.cor, isDark)} />
                           <Text style={[styles.forecastText, { color: Cores.textoSecundario }]}>
                             Previsto até {formatarDataPrazo(caixa.data_prazo)}:{" "}
                             <Text style={{ color: corPrevisao, fontWeight: "800" }}>{formatarReais(previsaoAtePrazo)}</Text>
@@ -1184,7 +1177,7 @@ export default function CaixinhasScreen() {
               </View>
             )}
 
-            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.success }]} onPress={() => caixaOpcoes && abrirMovimento(caixaOpcoes)}>
+            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.successFill }]} onPress={() => caixaOpcoes && abrirMovimento(caixaOpcoes)}>
               <MaterialIcons name="savings" size={20} color="#FFF" />
               <Text style={styles.opcaoBtnText}>Movimentar</Text>
             </TouchableOpacity>
@@ -1194,17 +1187,17 @@ export default function CaixinhasScreen() {
               <Text style={styles.opcaoBtnText}>Atualizar saldo real</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.info }]} onPress={() => caixaOpcoes && abrirHistorico(caixaOpcoes)}>
+            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.infoFill }]} onPress={() => caixaOpcoes && abrirHistorico(caixaOpcoes)}>
               <MaterialIcons name="history" size={20} color="#FFF" />
               <Text style={styles.opcaoBtnText}>Histórico</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: (isDark ? "#8AB17D" : novoTema.success) }]} onPress={() => caixaOpcoes && abrirEditar(caixaOpcoes)}>
+            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.successFill }]} onPress={() => caixaOpcoes && abrirEditar(caixaOpcoes)}>
               <MaterialIcons name="edit" size={20} color="#FFF" />
               <Text style={styles.opcaoBtnText}>Editar</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.danger }]} onPress={() => caixaOpcoes && deletarCaixinha(caixaOpcoes)}>
+            <TouchableOpacity style={[styles.opcaoBtn, { backgroundColor: novoTema.dangerFill }]} onPress={() => caixaOpcoes && deletarCaixinha(caixaOpcoes)}>
               <MaterialIcons name="delete-outline" size={20} color="#FFF" />
               <Text style={styles.opcaoBtnText}>Excluir</Text>
             </TouchableOpacity>
@@ -1225,7 +1218,7 @@ export default function CaixinhasScreen() {
               <Text style={{ color: Cores.textoPrincipal, fontSize: 18, fontWeight: "bold", marginBottom: 12, textAlign: "center" }}>{modalAvisoCaixinha.titulo}</Text>
               <Text style={{ color: Cores.textoSecundario, fontSize: 14, textAlign: "center", marginBottom: 24, lineHeight: 20 }}>{modalAvisoCaixinha.mensagem}</Text>
               <TouchableOpacity
-                style={{ backgroundColor: novoTema.danger, paddingVertical: 14, borderRadius: 10, alignItems: "center" }}
+                style={{ backgroundColor: novoTema.dangerFill, paddingVertical: 14, borderRadius: 10, alignItems: "center" }}
                 onPress={() => setModalAvisoCaixinha(null)}
               >
                 <Text style={{ color: "#FFF", fontWeight: "bold", fontSize: 15 }}>Entendi</Text>
@@ -1245,7 +1238,7 @@ export default function CaixinhasScreen() {
                 {`Tem certeza que quer apagar “${modalConfirmarDeletar.nome}”?`}
               </Text>
               <TouchableOpacity
-                style={{ backgroundColor: novoTema.destructive, paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 10 }}
+                style={{ backgroundColor: novoTema.dangerFill, paddingVertical: 14, borderRadius: 10, alignItems: "center", marginBottom: 10 }}
                 onPress={async () => {
                   const caixa = modalConfirmarDeletar;
                   setModalConfirmarDeletar(null);
@@ -1369,7 +1362,7 @@ export default function CaixinhasScreen() {
                 ))}
               </View>
               <View style={styles.modalButtons}>
-                <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalEditarVisivel(false)} />
+                <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setModalEditarVisivel(false)} />
                 <Button title="Salvar" color={novoTema.success} onPress={salvarEdicaoCaixinha} />
               </View>
             </ScrollView>
@@ -1486,7 +1479,7 @@ export default function CaixinhasScreen() {
                 ))}
               </View>
               <View style={styles.modalButtons}>
-                <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalNovaVisivel(false)} />
+                <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setModalNovaVisivel(false)} />
                 <Button title="Criar" color={novoTema.success} onPress={criarCaixinha} />
               </View>
             </ScrollView>
@@ -1519,10 +1512,10 @@ export default function CaixinhasScreen() {
             )}
 
             <View style={[styles.typeSelector, { borderColor: Cores.borda }]}>
-              <TouchableOpacity style={[styles.typeButton, { backgroundColor: Cores.inputFundo }, tipoMovimento === "guardar" && { backgroundColor: novoTema.success }]} onPress={() => setTipoMovimento("guardar")}>
+              <TouchableOpacity style={[styles.typeButton, { backgroundColor: Cores.inputFundo }, tipoMovimento === "guardar" && { backgroundColor: novoTema.successFill }]} onPress={() => setTipoMovimento("guardar")}>
                 <Text style={[styles.typeButtonText, { color: Cores.textoSecundario }, tipoMovimento === "guardar" && { color: "#FFF" }]}>Guardar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.typeButton, { backgroundColor: Cores.inputFundo }, tipoMovimento === "resgatar" && { backgroundColor: novoTema.danger }]} onPress={() => setTipoMovimento("resgatar")}>
+              <TouchableOpacity style={[styles.typeButton, { backgroundColor: Cores.inputFundo }, tipoMovimento === "resgatar" && { backgroundColor: novoTema.dangerFill }]} onPress={() => setTipoMovimento("resgatar")}>
                 <Text style={[styles.typeButtonText, { color: Cores.textoSecundario }, tipoMovimento === "resgatar" && { color: "#FFF" }]}>Resgatar</Text>
               </TouchableOpacity>
             </View>
@@ -1561,7 +1554,7 @@ export default function CaixinhasScreen() {
             </ScrollView>
 
             <View style={styles.modalButtons}>
-              <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalMovimentoVisivel(false)} />
+              <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setModalMovimentoVisivel(false)} />
               <Button title={loadingMovimento ? "Aguarde..." : "Confirmar"} color={novoTema.success} onPress={confirmarMovimento} disabled={loadingMovimento} />
             </View>
           </View>
@@ -1590,7 +1583,7 @@ export default function CaixinhasScreen() {
               />
             </View>
             <View style={styles.modalButtons}>
-              <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setCaixaSaldoReal(null)} />
+              <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setCaixaSaldoReal(null)} />
               <Button title={salvandoSaldoReal ? "Aguarde..." : "Registrar"} color={novoTema.success} onPress={confirmarSaldoReal} disabled={salvandoSaldoReal} />
             </View>
           </View>
@@ -1649,7 +1642,7 @@ export default function CaixinhasScreen() {
                 {valorConjunto ? (rendimentoConjunto > 0 ? ` · Rendimento: ${fmtReais(rendimentoConjunto)}` : " · O saldo real precisa ser maior que a soma.") : ""}
               </Text>
               <View style={styles.modalButtons}>
-                <Button title="Cancelar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalConjuntoVisivel(false)} />
+                <Button title="Cancelar" color={novoTema.textMuted} onPress={() => setModalConjuntoVisivel(false)} />
                 <Button title={salvandoSaldoReal ? "Aguarde..." : "Registrar"} color={novoTema.success} onPress={confirmarConjunto} disabled={salvandoSaldoReal} />
               </View>
             </ScrollView>
@@ -1761,7 +1754,7 @@ export default function CaixinhasScreen() {
             </ScrollView>
 
             <View style={{ marginTop: 15 }}>
-              <Button title="Fechar" color={isDark ? "#999" : novoTema.textMuted} onPress={() => setModalHistoricoVisivel(false)} />
+              <Button title="Fechar" color={novoTema.textMuted} onPress={() => setModalHistoricoVisivel(false)} />
             </View>
           </View>
         </View>

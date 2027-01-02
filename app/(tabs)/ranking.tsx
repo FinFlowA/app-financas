@@ -7,6 +7,7 @@ import React, { useCallback, useState } from "react";
 import {
     Alert,
     Button,
+    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -18,6 +19,7 @@ import Modal from "../../components/FinFlowScreen";
 import FinFlowPopup from "../../components/FinFlowPopup";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatarEntradaMoeda, valorDaEntradaMoeda } from "../../lib/utils";
+import { corBotaoNativo } from "../../lib/cor-botao-nativo";
 
 interface Categoria {
   id: number;
@@ -220,13 +222,13 @@ export default function RankingScreen() {
           style={styles.monthButton}
           onPress={() => setModalMesVisivel(true)}
         >
-          <MaterialIcons name="calendar-month" size={20} color={dark ? "#E76F51" : tema.danger} />
+          <MaterialIcons name="calendar-month" size={20} color={tema.danger} />
           <Text style={styles.monthButtonText}>
             {mesSelecionado
               ? formatarMesAno(mesSelecionado)
               : `Visão Anual (${anoAtual})`}
           </Text>
-          <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
+          <MaterialIcons name="arrow-drop-down" size={24} color={tema.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -265,7 +267,7 @@ export default function RankingScreen() {
                     </Text>
                     {item.meta > 0 ? (
                       <Text
-                        style={[styles.catPercent, { color: visualAccent(item.corBarra, dark) }]}
+                        style={[styles.catPercent, { color: visualAccent(item.corBarra, false) }]}
                       >
                         {item.porcentagemMeta.toFixed(0)}% da meta
                       </Text>
@@ -282,7 +284,7 @@ export default function RankingScreen() {
                     style={[
                       styles.progressBarFill,
                       {
-                        backgroundColor: visualAccent(item.corBarra, dark),
+                        backgroundColor: visualAccent(item.corBarra, false),
                         width: `${Math.min(item.meta > 0 ? item.porcentagemMeta : item.porcentagemGeral, 100)}%`,
                       },
                     ]}
@@ -295,7 +297,7 @@ export default function RankingScreen() {
                       Limite: R$ {item.meta.toFixed(2)}
                     </Text>
                     <Text
-                      style={[styles.metaStatusText, { color: visualAccent(item.corBarra, dark) }]}
+                      style={[styles.metaStatusText, { color: visualAccent(item.corBarra, false) }]}
                     >
                       {item.statusTexto}
                     </Text>
@@ -336,12 +338,12 @@ export default function RankingScreen() {
             <View style={styles.modalButtons}>
               <Button
                 title="Cancelar"
-                color={dark ? "#999" : tema.textMuted}
+                color={corBotaoNativo("neutral", tema, Platform.OS)}
                 onPress={() => setModalMetaVisivel(false)}
               />
               <Button
                 title="Salvar Meta"
-                color={dark ? "#E76F51" : tema.danger}
+                color={corBotaoNativo("danger", tema, Platform.OS)}
                 onPress={salvarMeta}
               />
             </View>
@@ -404,7 +406,7 @@ export default function RankingScreen() {
             </View>
             <Button
               title="Cancelar"
-              color={dark ? "#999" : tema.textMuted}
+              color={corBotaoNativo("neutral", tema, Platform.OS)}
               onPress={() => setModalMesVisivel(false)}
             />
           </View>
@@ -414,6 +416,7 @@ export default function RankingScreen() {
   );
 }
 
+// Os cards e modais deste ranking usam fundo claro nos dois modos.
 const tema = finFlowTheme(false);
 const criarEstilos = (dark: boolean) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#ffffff" },
@@ -424,7 +427,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     paddingBottom: 10,
   },
   title: { fontSize: 28, fontWeight: "bold", color: "#1A1A1A" },
-  subtitle: { fontSize: 14, color: "#666", marginTop: 4 },
+  subtitle: { fontSize: 14, color: tema.textMuted, marginTop: 4 },
   filterSection: { paddingHorizontal: 20, marginBottom: 15 },
   monthButton: {
     flexDirection: "row",
@@ -444,7 +447,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
   },
   content: { flex: 1, paddingHorizontal: 20 },
   totalCard: {
-    backgroundColor: dark ? "#E76F51" : tema.danger,
+    backgroundColor: tema.danger,
     padding: 20,
     borderRadius: 16,
     marginBottom: 25,
@@ -452,7 +455,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     alignItems: "center",
   },
   totalCardTitle: {
-    color: dark ? "#FFDCCB" : tema.surface,
+    color: tema.surface,
     fontSize: 14,
     fontWeight: "600",
     textTransform: "uppercase",
@@ -465,7 +468,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     marginTop: 5,
   },
   emptyText: {
-    color: dark ? "#999" : tema.textMuted,
+    color: tema.textMuted,
     fontStyle: "italic",
     textAlign: "center",
     marginTop: 20,
@@ -485,12 +488,12 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     marginBottom: 8,
   },
   catLabelRow: { flexDirection: "row", alignItems: "center" },
-  rankNumber: { fontSize: 13, fontWeight: "bold", color: dark ? "#999" : tema.textMuted, width: 22 },
+  rankNumber: { fontSize: 13, fontWeight: "bold", color: tema.textMuted, width: 22 },
   colorDot: { width: 12, height: 12, borderRadius: 6, marginRight: 8 },
   catName: { fontSize: 15, fontWeight: "600", color: "#333" },
   catValueRow: { alignItems: "flex-end" },
   catAmount: { fontSize: 15, fontWeight: "bold", color: "#1A1A1A" },
-  catPercent: { fontSize: 12, color: "#666", fontWeight: "bold" },
+  catPercent: { fontSize: 12, color: tema.textMuted, fontWeight: "bold" },
   progressBarBackground: {
     height: 12,
     backgroundColor: "#EAEAEA",
@@ -503,7 +506,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     justifyContent: "space-between",
     marginTop: 6,
   },
-  metaInfoText: { fontSize: 12, color: dark ? "#999" : tema.textMuted, fontWeight: "500" },
+  metaInfoText: { fontSize: 12, color: tema.textMuted, fontWeight: "500" },
   metaStatusText: { fontSize: 12, fontWeight: "bold" },
   modalOverlay: {
     flex: 1,
@@ -512,7 +515,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     alignItems: "center",
   },
   modalContent: {
-    backgroundColor: "#FFF",
+    backgroundColor: tema.surface,
     width: "90%",
     padding: 25,
     borderRadius: 16,
@@ -542,11 +545,11 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  moneyPrefix: { color: "#666", fontSize: 16, marginRight: 5 },
+  moneyPrefix: { color: tema.textMuted, fontSize: 16, marginRight: 5 },
   moneyInputField: { flex: 1, paddingVertical: 12, fontSize: 16, color: "#1A1A1A" },
   colorLabel: {
     fontSize: 14,
-    color: "#666",
+    color: tema.textMuted,
     fontWeight: "500",
     marginBottom: 10,
   },
@@ -565,7 +568,7 @@ const criarEstilos = (dark: boolean) => StyleSheet.create({
     backgroundColor: "#F0F0F0",
   },
   filterPillActive: { backgroundColor: "#1A1A1A" },
-  filterPillText: { fontSize: 14, color: "#555", fontWeight: "500" },
+  filterPillText: { fontSize: 14, color: tema.textMuted, fontWeight: "500" },
   filterPillTextActive: { color: "#FFF", fontWeight: "bold" },
 });
 
